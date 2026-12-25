@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "handsel",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-01",
+  "assets": { "directory": "./public" },
+  "d1_databases": [{ "binding": "DB", "database_name": "handsel", "migrations_dir": "migrations" }],
+  // Every hour: deletes old sessions and sign-in attempts.
+  "triggers": { "crons": ["23 * * * *"] },
+  "vars": {
+    "FREELANCER_NAME": "Your name",
+    "TIME_ZONE": "UTC"
+  },
+  // Secrets, set with `wrangler secret put`: ACCESS_KEY and AUTH_SECRET.
+  "workers_dev": true,
+  "preview_urls": false
+}

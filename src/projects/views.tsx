@@ -1,0 +1,92 @@
+import { en } from '../i18n/en';
+import type { Errors } from '../lib/form';
+import { CURRENCIES } from '../lib/money';
+import { Field } from '../ui/field';
+import { Page } from '../ui/layout';
+import { MAX_NAME, type ProjectFields } from './form';
+import type { Project } from './repository';
+
+const t = en.projects;
+
+export const ProjectsPage = ({ projects }: { projects: Project[] }) => (
+  <Page title={t.title}>
+    <div class="page-head">
+      <h1>{t.title}</h1>
+      <a href="/projects/new" class="button">
+        {t.create}
+      </a>
+    </div>
+    {projects.length === 0 ? (
+      <p>{t.empty}</p>
+    ) : (
+      <ul class="projects">
+        {projects.map((project) => (
+          <li class="card">
+            <h2>{project.title}</h2>
+            <p class="soft">{project.customer}</p>
+            {project.documents.map((document) => (
+              <a href={`/documents/${document.id}`} class="button button-quiet">
+                {t.templates[document.template] ?? document.title}
+              </a>
+            ))}
+          </li>
+        ))}
+      </ul>
+    )}
+  </Page>
+);
+
+interface NewProjectProps {
+  fields: ProjectFields;
+  errors?: Errors<keyof ProjectFields>;
+}
+
+export const NewProjectPage = ({ fields, errors = {} }: NewProjectProps) => (
+  <Page title={t.create}>
+    <form method="post" action="/projects" class="card stack narrow">
+      <h1>{t.createTitle}</h1>
+      <Field
+        label={t.customer}
+        name="customer"
+        value={fields.customer}
+        error={errors.customer}
+        maxlength={MAX_NAME}
+        required
+      />
+      <Field
+        label={t.projectTitle}
+        name="title"
+        value={fields.title}
+        error={errors.title}
+        maxlength={MAX_NAME}
+        required
+      />
+      <Field
+        label={t.person}
+        name="name"
+        value={fields.name}
+        error={errors.name}
+        maxlength={MAX_NAME}
+        required
+      />
+      <Field
+        label={t.email}
+        name="email"
+        type="email"
+        value={fields.email}
+        error={errors.email}
+        required
+      />
+      <Field label={t.currency} name="currency" error={errors.currency}>
+        {CURRENCIES.map((currency) => (
+          <option value={currency} selected={currency === fields.currency}>
+            {currency}
+          </option>
+        ))}
+      </Field>
+      <button type="submit" class="button">
+        {t.submit}
+      </button>
+    </form>
+  </Page>
+);

@@ -1,0 +1,9 @@
+# Copy this file to .dev.vars for local work. Never commit .dev.vars.
+
+# You sign in with this key. Make your own: openssl rand -hex 32
+ACCESS_KEY="local-development-only-replace-me-key0"
+
+# Protects data in the database. Make your own: openssl rand -hex 32
+AUTH_SECRET="local-development-only-replace-me-0000"
+
+FREELANCER_NAME="Northlight Studio"

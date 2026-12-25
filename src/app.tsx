@@ -1,0 +1,66 @@
+import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { csrf } from 'hono/csrf';
+import { HTTPException } from 'hono/http-exception';
+import { secureHeaders } from 'hono/secure-headers';
+import { requireFreelancer } from './auth/middleware';
+import { authRoutes } from './auth/routes';
+import type { AppEnv } from './env';
+import { en } from './i18n/en';
+import { isLocal, secretProblems } from './lib/settings';
+import { projectRoutes } from './projects/routes';
+import { MessagePage } from './ui/layout';
+import { render } from './ui/render';
+
+export const app = new Hono<AppEnv>();
+
+app.use(
+  secureHeaders({
+    contentSecurityPolicy: {
+      defaultSrc: ["'none'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'"],
+      fontSrc: ["'self'"],
+      imgSrc: ["'self'"],
+      connectSrc: ["'self'"],
+      formAction: ["'self'"],
+      baseUri: ["'none'"],
+      frameAncestors: ["'none'"],
+    },
+    // Without "includeSubDomains": other sites of the freelancer are not our business.
+    strictTransportSecurity: 'max-age=31536000',
+    referrerPolicy: 'same-origin',
+    xFrameOptions: 'DENY',
+  }),
+);
+app.use(async (c, next) => {
+  await next();
+  c.header('Cache-Control', 'private, no-store');
+});
+// A live site with the example key is open to everyone, so it stays closed.
+app.use(async (c, next) => {
+  if (isLocal(new URL(c.req.url).hostname)) return next();
+  const problems = secretProblems(c.env);
+  if (problems.length === 0) return next();
+  console.error(`Handsel is closed until you correct these secrets:\n${problems.join('\n')}`);
+  const { closed, closedText } = en.messages;
+  return render(c, <MessagePage title={closed} text={closedText} link={false} />, 503);
+});
+app.use(csrf());
+app.use(bodyLimit({ maxSize: 512 * 1024 }));
+
+app.notFound((c) =>
+  render(c, <MessagePage title={en.messages.notFound} text={en.messages.notFoundText} />, 404),
+);
+
+app.onError((error, c) => {
+  if (error instanceof HTTPException) return error.getResponse();
+  console.error(error);
+  return render(c, <MessagePage title={en.messages.failed} text={en.messages.failedText} />, 500);
+});
+
+// The order below is the access rule. A route is for the freelancer only,
+// unless it is placed higher on purpose.
+app.route('/', authRoutes);
+app.use(requireFreelancer);
+app.route('/', projectRoutes);
