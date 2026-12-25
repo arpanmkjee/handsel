@@ -15,7 +15,7 @@
 **Handsel is an open source proposal tool for freelancers.** It turns the text of a first call into a proposal that shows its sources. You finish it in one editor, and your customer comments and agrees on one page, without an account.
 
 > [!IMPORTANT]
-> **There is no release yet.** The features on this page are built, and you can [run Handsel on your computer](#run-it-on-your-computer). The AI and the emails are not tested with a real service yet, and a lawyer has not checked the agreement. The [roadmap](#roadmap) shows what is left. All pictures show the real app with made-up data. The draft text in them was prepared, not written by a live AI.
+> **There is no release yet.** The features on this page are built, and you can [run Handsel on your computer](#run-it-on-your-computer). The AI and the emails are not tested with a real service yet, and a lawyer has not checked the agreement. The [roadmap](#roadmap) shows what is left. All pictures show the real app with made-up data.
 
 ## Why Handsel
 
