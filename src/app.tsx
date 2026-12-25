@@ -4,11 +4,13 @@ import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { requireFreelancer } from './auth/middleware';
 import { authRoutes } from './auth/routes';
+import { customerRoutes } from './customer/routes';
 import { documentRoutes } from './documents/routes';
 import type { AppEnv } from './env';
 import { en } from './i18n/en';
 import { isLocal, secretProblems } from './lib/settings';
 import { projectRoutes } from './projects/routes';
+import { sendingRoutes } from './sending/routes';
 import { MessagePage } from './ui/layout';
 import { render } from './ui/render';
 
@@ -67,6 +69,8 @@ app.onError((error, c) => {
 // The order below is the access rule. A route is for the freelancer only,
 // unless it is placed higher on purpose.
 app.route('/', authRoutes);
+app.route('/', customerRoutes);
 app.use(requireFreelancer);
 app.route('/', projectRoutes);
 app.route('/', documentRoutes);
+app.route('/', sendingRoutes);

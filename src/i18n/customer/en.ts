@@ -1,0 +1,121 @@
+import type { Action } from '../../documents/actions';
+
+const actionWords = {
+  sign: {
+    please: (title: string) => `Please read “${title}”, and agree and sign.`,
+    pleaseBy: (title: string, date: string) =>
+      `Please read “${title}”, and agree and sign by ${date}.`,
+    waits: 'Your signature',
+    heading: 'Tie the last knot',
+    text: (version: number) => `You agree to version ${version}, exactly as you see it here.`,
+    button: 'Agree and sign',
+    done: 'You agreed',
+    doneBy: (name: string, version: number, date: string) =>
+      `${name} agreed to version ${version} on ${date}.`,
+  },
+  agree: {
+    please: (title: string) => `Please read “${title}”, and agree.`,
+    pleaseBy: (title: string, date: string) => `Please read “${title}”, and agree by ${date}.`,
+    waits: 'Your agreement',
+    heading: 'Is everything right?',
+    text: (version: number) => `You agree to version ${version}, exactly as you see it here.`,
+    button: 'Agree',
+    done: 'You agreed',
+    doneBy: (name: string, version: number, date: string) =>
+      `${name} agreed to version ${version} on ${date}.`,
+  },
+  answers: {
+    please: (title: string) => `Please answer the questions in “${title}”.`,
+    pleaseBy: (title: string, date: string) =>
+      `Please answer the questions in “${title}” by ${date}.`,
+    waits: 'Your answers',
+    heading: 'Are your answers complete?',
+    text: () => 'You can leave a question empty if you do not know the answer.',
+    button: 'Send answers',
+    done: 'You sent your answers',
+    doneBy: (name: string, _version: number, date: string) =>
+      `${name} sent the answers on ${date}.`,
+  },
+  complete: {
+    please: (title: string) => `Please complete the list in “${title}”.`,
+    pleaseBy: (title: string, date: string) => `Please complete the list in “${title}” by ${date}.`,
+    waits: 'Your list',
+    heading: 'Is the list complete?',
+    text: () => 'Your ticks are saved. Send the list when everything is ready.',
+    button: 'Complete the list',
+    done: 'You completed the list',
+    doneBy: (name: string, _version: number, date: string) =>
+      `${name} completed the list on ${date}.`,
+  },
+} satisfies Record<Action, unknown>;
+
+/** All words on the page of the customer. */
+export const en = {
+  locale: 'en',
+  forCustomer: 'for',
+  skip: 'Skip to the content',
+  version: (number: number) => `Version ${number}`,
+  preview: 'Preview',
+  previewText: 'The customer cannot see this yet.',
+  print: 'You can print this page or save it as a PDF.',
+  actions: actionWords,
+  steps: {
+    label: 'Steps of this project',
+    asked: 'You asked for a change',
+    commented: 'You wrote a comment',
+    declined: 'You said no, thank you',
+  },
+  newVersion: (number: number, lines: number) =>
+    `Version ${number} is ready. ${lines === 1 ? 'One line changed.' : lines ? `${lines} lines changed.` : ''}`.trim(),
+  waitsForSeller: (seller: string) => `${seller} answers next`,
+  waitsText: 'You wrote a comment. The answer will be on this page.',
+  waitsChange: 'You asked for a change. You can agree when the answer is here.',
+  allDone: (seller: string) => `Everything is done. ${seller} continues now.`,
+  expired: 'This version has expired',
+  expiredText: (seller: string) => `Ask ${seller} for a new version.`,
+  withdrawn: 'This version is not valid any more',
+  withdrawnText: (seller: string) => `${seller} took it back. A new version will be on this page.`,
+  declined: 'You said no, thank you',
+  declinedText: (seller: string) => `${seller} knows. You can still change your mind.`,
+  changeMind: 'Change my answer',
+  showChanges: 'Show what changed',
+  hideChanges: 'Hide what changed',
+  isNew: 'New',
+  isChanged: 'Changed',
+  before: 'Before',
+  removed: 'Removed',
+  comment: 'Comment',
+  commentOn: (line: string) => `Comment on “${line}”`,
+  yourComment: 'Your comment',
+  wantsChange: 'I want this changed before I agree',
+  send: 'Send the comment',
+  wantedChange: (name: string) => `${name} asked for a change`,
+  wrote: (name: string) => `${name} wrote`,
+  replied: (seller: string) => `${seller} replied`,
+  willChange: (seller: string) => `${seller} will change this`,
+  oldLine: 'About a line that is not here any more',
+  included: 'Included',
+  noDate: 'No date',
+  noPrice: 'No price yet',
+  total: 'Total',
+  effort: 'Effort',
+  assumptions: 'Assumptions',
+  watch: 'Watch the video',
+  expires: (date: string) => `Valid until ${date}`,
+  fullName: 'Your full name',
+  no: 'No, thank you',
+  noReason: 'What is the reason? You can leave this empty.',
+  noSend: 'Say no',
+  errors: {
+    title: 'This was not sent',
+    name: 'Write your full name.',
+    comment: 'Write your comment first.',
+    back: 'Open the page again',
+    old: 'This page changed while you were reading. Please look at it again.',
+  },
+  wrongLink: 'This link does not work',
+  wrongLinkText: 'Ask the person who sent it for a new link.',
+  footer: 'This is your personal link. Do not send it to other people.',
+};
+
+export type CustomerWords = typeof en;

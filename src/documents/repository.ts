@@ -6,7 +6,7 @@ import { joinScope, splitScope } from './scope';
 export async function openDocument(db: D1Database, id: string): Promise<OpenDocument | null> {
   const row = await db
     .prepare(
-      `SELECT documents.id, template, documents.title, customer, currency, revision,
+      `SELECT documents.id, template, action, documents.title, customer, currency, revision,
               scope_revision AS scopeRevision, draft, scope
        FROM documents JOIN projects ON projects.id = project_id
        WHERE documents.id = ?`,
@@ -33,6 +33,7 @@ export async function saveDocument(
          SET draft = ?1, title = ?2, revision = revision + 1, updated_at = ?3
          WHERE id = ?4 AND revision = ?5
            AND (SELECT scope_revision FROM projects WHERE id = project_id) = ?6
+           AND NOT EXISTS (SELECT 1 FROM agreements WHERE document_id = documents.id)
          RETURNING revision AS number`,
       )
       .bind(JSON.stringify(draft), title, nowInSeconds(), id, revision, scopeRevision),

@@ -8,6 +8,9 @@ interface FieldProps {
   type?: string;
   required?: boolean;
   maxlength?: number;
+  min?: string;
+  readonly?: boolean;
+  id?: string;
   autocomplete?: string;
   /** Options, for a select field. */
   children?: Child;

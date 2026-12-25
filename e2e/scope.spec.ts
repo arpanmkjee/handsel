@@ -36,6 +36,18 @@ test('keeps an unclear price in the field and does not save it', async ({ page }
   await expect(priceOf(page)).toHaveValue('€1,200');
 });
 
+test('shows the effort to the customer only after the switch', async ({ page }) => {
+  await open(page, scope(item({ ...SHOP, effort: '8 days' })));
+  await titlesOf(page).first().click();
+  await expect(page.getByText('Only you see this.')).toBeVisible();
+  await page.getByLabel('Show effort and assumptions to the customer').check();
+  await expect(page.getByText('Your customer sees this too.')).toBeVisible();
+  await reload(page);
+  await expect(page.getByLabel('Show effort and assumptions to the customer')).toBeChecked();
+  await page.getByRole('link', { name: 'View as customer' }).click();
+  await expect(page.getByText('Effort: 8 days')).toBeVisible();
+});
+
 test('changes a price as one step that undo brings back', async ({ page }) => {
   await open(page, scope(item(SHOP)));
   await priceOf(page).click();

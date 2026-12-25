@@ -30,8 +30,8 @@ export const Logo = () => (
 );
 
 /** The frame around the pages of the freelancer, except the editor. */
-export const Page = ({ title, children }: { title: string; children: Child }) => (
-  <Document title={title}>
+export const Page = ({ title, head, children }: DocumentProps) => (
+  <Document title={title} head={head}>
     <a href="#main" class="skip-link">
       {en.frame.skip}
     </a>
@@ -52,17 +52,20 @@ export const Page = ({ title, children }: { title: string; children: Child }) =>
 interface MessageProps {
   title: string;
   text: string;
-  link?: boolean;
+  /** False shows no link. */
+  link?: { href: string; text: string } | false;
 }
 
-export const MessagePage = ({ title, text, link = true }: MessageProps) => (
+const TO_PROJECTS = { href: '/projects', text: en.frame.toProjects };
+
+export const MessagePage = ({ title, text, link = TO_PROJECTS }: MessageProps) => (
   <Document title={title}>
     <main class="wrap page">
       <h1>{title}</h1>
       <p>{text}</p>
       {link && (
         <p>
-          <a href="/projects">{en.frame.toProjects}</a>
+          <a href={link.href}>{link.text}</a>
         </p>
       )}
     </main>

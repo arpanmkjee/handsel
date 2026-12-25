@@ -2,10 +2,13 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { checkDocument } from '../editor/schema';
 import type { AppEnv } from '../env';
+import { dateIn } from '../lib/days';
 import { ID } from '../lib/id';
 import { MAX_NAME } from '../projects/form';
+import { readThread } from '../sending/repository';
+import { isSent, stateOf } from '../sending/state';
 import { render } from '../ui/render';
-import type { SaveInput } from './document';
+import type { EditorData, SaveInput } from './document';
 import { openDocument, saveDocument } from './repository';
 import { EditorPage } from './views';
 
@@ -21,8 +24,23 @@ async function readSave(c: Context): Promise<SaveInput | null> {
 }
 
 documentRoutes.get(`/documents/${ID}`, async (c) => {
-  const document = await openDocument(c.env.DB, c.req.param('id'));
-  return document ? render(c, <EditorPage document={document} />) : c.notFound();
+  const id = c.req.param('id');
+  const [document, found] = await Promise.all([
+    openDocument(c.env.DB, id),
+    readThread(c.env.DB, id),
+  ]);
+  if (!document || !found) return c.notFound();
+  const { thread, project } = found;
+  // An agreed text cannot change, so there is nothing to edit.
+  if (thread.agreement) return c.redirect(`/documents/${id}/preview`, 303);
+  const data: EditorData = {
+    ...document,
+    state: stateOf(thread, dateIn(c.env.TIME_ZONE)),
+    sentNumber: thread.versions[0]?.number ?? 0,
+    isSent: isSent(thread),
+    comments: thread.comments,
+  };
+  return render(c, <EditorPage document={data} projectId={project.id} />);
 });
 
 documentRoutes.post(`/documents/${ID}/save`, async (c) => {

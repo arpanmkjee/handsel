@@ -1,5 +1,7 @@
 import type { DocJson } from '../editor/schema';
 
+export const EMPTY_SCOPE: DocJson = { type: 'scope', attrs: { showsEffort: false } };
+
 const isScope = (part: { type?: string }) => part.type === 'scope';
 
 /** Puts the scope of the project into a document that has the mark for it. */

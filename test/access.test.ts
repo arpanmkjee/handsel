@@ -4,18 +4,24 @@ import { app } from '../src/app';
 import { Browser } from './helpers';
 
 const id = crypto.randomUUID();
-const routes = app.routes.filter(({ method, path }) => method !== 'ALL' && path !== '/sign-in');
+const isPublic = (path: string) => path === '/sign-in' || path.startsWith('/p/');
+const all = app.routes.filter(({ method }) => method !== 'ALL');
+const routes = all.filter(({ path }) => !isPublic(path));
 
-it('checks every address of the app', () => {
-  expect(routes.map(({ method, path }) => `${method} ${path.split('/')[1]}`).sort()).toEqual([
-    'GET ',
-    'GET documents',
-    'GET projects',
-    'GET projects',
-    'POST documents',
-    'POST projects',
-    'POST sign-out',
+it('has only these pages without a sign-in', () => {
+  const open = all.filter(({ path }) => isPublic(path));
+  expect(
+    open.map(({ method, path }) => `${method} ${path.replace(/\{.*?\}+/, '')}`).sort(),
+  ).toEqual([
+    'GET /p/:token',
+    'GET /sign-in',
+    'POST /p/:token/agree',
+    'POST /p/:token/comments',
+    'POST /p/:token/decline',
+    'POST /p/:token/reopen',
+    'POST /sign-in',
   ]);
+  expect(routes.length).toBeGreaterThan(10);
 });
 
 it.each(routes)('sends a visitor from $method $path to the sign-in page', async (route) => {

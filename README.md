@@ -5,7 +5,7 @@
 ![The editor with a proposal, and the details of one item beside it](docs/editor.png)
 
 > [!IMPORTANT]
-> Handsel is not ready for real customers. The editor works. Sending, the customer page and the draft from a transcript are not built yet.
+> Handsel is not released yet. It has no installation guide, and real people have not tested it. A lawyer has not checked the agreement.
 
 ## What works now
 
@@ -14,6 +14,10 @@
 - Your text saves by itself. It stays in the browser when the connection fails, and a second tab never overwrites newer text.
 - Paste from Word and Google Docs without their colors and fonts. The tests use made-up examples. Copies from the real programs are still to be tested.
 - See what is missing before you can send.
+- Send a version. Each person gets their own link, and you send it from your own mailbox. The text of a sent version never changes.
+- The customer opens one page without an account. They comment on a line, see what changed, and agree with their name. This page works without scripts.
+- Save a document as a PDF with the print window of your browser, or download a copy for Word.
+- Get an email about each comment and agreement. This is optional and needs a free [Resend](https://resend.com) key.
 
 ## Keys
 

@@ -1,0 +1,367 @@
+import type { Child } from 'hono/jsx';
+import type { DocJson } from '../editor/schema';
+import type { CustomerWords } from '../i18n/customer';
+import { dateIn, formatDate } from '../lib/days';
+import { type Changes, compare, linesIn, textOf } from '../sending/compare';
+import type { ProjectThreads } from '../sending/repository';
+import {
+  type Comment,
+  isBlocking,
+  isExpired,
+  type State,
+  stateOf,
+  type Thread,
+  type Version,
+} from '../sending/state';
+import { Document } from '../ui/layout';
+import { type Step, Steps } from '../ui/thread';
+import { DocumentText } from './document';
+
+export interface CustomerPageProps {
+  project: ProjectThreads;
+  seller: string;
+  words: CustomerWords;
+  timeZone: string;
+  /** The address of the page, for its forms. Null shows the page without any form. */
+  address: string | null;
+  /** The document that shows its earlier words. */
+  showsChangesOf?: string;
+  error?: { text: string; versionId: string };
+  /** A line above the page, for the freelancer only. */
+  banner?: Child;
+}
+
+const MAX_STEPS = 5;
+const short = (text: string) => (text.length > 60 ? `${text.slice(0, 57)}…` : text);
+
+interface Sent {
+  thread: Thread;
+  newest: Version;
+  state: State;
+  changes: Changes | null;
+}
+
+function stepsOf(sent: Sent[], words: CustomerWords, timeZone: string): Step[] {
+  const day = (seconds: number) => formatDate(dateIn(timeZone, seconds), words.locale);
+  const isOnly = sent.length === 1;
+  const past = sent.flatMap(({ thread: { versions, comments, agreement, action } }) => [
+    ...versions.map(({ number, sentAt, body }) => ({
+      at: sentAt,
+      name: isOnly ? words.version(number) : `${short(body.title)}, ${words.version(number)}`,
+    })),
+    ...versions.flatMap(({ closed }) =>
+      closed?.reason === 'declined' ? [{ at: closed.at, name: words.steps.declined }] : [],
+    ),
+    // Several comments on one version are one step.
+    ...[...new Map(comments.map((comment) => [comment.versionNumber, comment])).values()].map(
+      (comment) => ({
+        at: comment.createdAt,
+        name: comments.some((c) => c.versionNumber === comment.versionNumber && c.wantsChange)
+          ? words.steps.asked
+          : words.steps.commented,
+      }),
+    ),
+    ...(agreement ? [{ at: agreement.agreedAt, name: words.actions[action].done }] : []),
+  ]);
+  const steps = past
+    .sort((a, b) => a.at - b.at)
+    .map(({ at, name }) => ({ name, when: day(at), isDone: true }));
+  const next = sent.find(({ state }) => state === 'customer');
+  if (next) {
+    const { expiresOn, action } = next.newest.body;
+    steps.push({
+      name: words.actions[action].waits,
+      when: expiresOn ? words.expires(formatDate(expiresOn, words.locale)) : '',
+      isDone: false,
+    });
+  }
+  return steps.slice(-MAX_STEPS);
+}
+
+/** One sentence that says what to do now. */
+function sentenceOf(sent: Sent[], words: CustomerWords, seller: string, today: string): string {
+  const next = sent.find(({ state }) => state === 'customer');
+  if (next) {
+    const { number, body } = next.newest;
+    const action = words.actions[body.action];
+    const please = body.expiresOn
+      ? action.pleaseBy(body.title, formatDate(body.expiresOn, words.locale))
+      : action.please(body.title);
+    const { lines, removed } = next.changes ?? { lines: new Map(), removed: [] };
+    return number > 1
+      ? `${words.newVersion(number, lines.size + removed.length)} ${please}`
+      : please;
+  }
+  if (sent.some(({ state }) => state === 'freelancer')) return `${words.waitsForSeller(seller)}.`;
+  if (sent.some(({ state }) => state === 'agreed')) return words.allDone(seller);
+  const [first] = sent;
+  if (first?.newest.closed?.reason === 'declined') return `${words.declined}.`;
+  if (first && isExpired(first.newest, today)) return `${words.expired}.`;
+  return `${words.withdrawn}.`;
+}
+
+interface CommentsProps {
+  comments: Comment[];
+  words: CustomerWords;
+  seller: string;
+}
+
+const Comments = ({ comments, words, seller }: CommentsProps) => (
+  <>
+    {comments.map(({ personName, wantsChange, body, reply, result }) => (
+      <div class="said">
+        <p>
+          <strong>{wantsChange ? words.wantedChange(personName) : words.wrote(personName)}</strong>
+        </p>
+        <p class="said-words">{body}</p>
+        {result && (
+          <>
+            <p>
+              <strong>
+                {result === 'accepted' ? words.willChange(seller) : words.replied(seller)}
+              </strong>
+            </p>
+            <p class="said-words">{reply}</p>
+          </>
+        )}
+      </div>
+    ))}
+  </>
+);
+
+interface CommentFormProps {
+  address: string;
+  versionId: string;
+  line: DocJson;
+  words: CustomerWords;
+}
+
+const CommentForm = ({ address, versionId, line, words }: CommentFormProps) => (
+  <details class="comment">
+    <summary aria-label={words.commentOn(short(textOf(line)))}>{words.comment}</summary>
+    <form method="post" action={`${address}/comments`} class="stack">
+      <input type="hidden" name="version" value={versionId} />
+      <input type="hidden" name="line" value={line.attrs?.id} />
+      <div class="field">
+        <label>
+          <span>{words.yourComment}</span>
+          <textarea name="text" class="input" rows={3} maxlength={2000} required />
+        </label>
+      </div>
+      <label class="check">
+        <input type="checkbox" name="change" value="yes" />
+        {words.wantsChange}
+      </label>
+      <button type="submit" class="button">
+        {words.send}
+      </button>
+    </form>
+  </details>
+);
+
+interface ActionProps extends CustomerPageProps {
+  sent: Sent;
+  today: string;
+}
+
+/** The one action of a document, or the reason why there is none now. */
+const ActionCard = ({ sent, today, words, seller, address, timeZone, error }: ActionProps) => {
+  const { thread, newest, state } = sent;
+  const action = words.actions[newest.body.action];
+  const day = (seconds: number) => formatDate(dateIn(timeZone, seconds), words.locale);
+  if (thread.agreement) {
+    const { name, versionNumber, agreedAt } = thread.agreement;
+    return (
+      <>
+        <h2>{action.done}</h2>
+        <p>{action.doneBy(name, versionNumber, day(agreedAt))}</p>
+        <p class="screen-only">{words.print}</p>
+      </>
+    );
+  }
+  if (newest.closed) {
+    const isDeclined = newest.closed.reason === 'declined';
+    return (
+      <>
+        <h2>{isDeclined ? words.declined : words.withdrawn}</h2>
+        <p>{isDeclined ? words.declinedText(seller) : words.withdrawnText(seller)}</p>
+        {isDeclined && address && (
+          <form method="post" action={`${address}/reopen`}>
+            <input type="hidden" name="version" value={newest.id} />
+            <button type="submit" class="button button-quiet">
+              {words.changeMind}
+            </button>
+          </form>
+        )}
+      </>
+    );
+  }
+  if (isExpired(newest, today)) {
+    return (
+      <>
+        <h2>{words.expired}</h2>
+        <p>{words.expiredText(seller)}</p>
+      </>
+    );
+  }
+  if (thread.comments.some((comment) => isBlocking(comment, newest.number))) {
+    return (
+      <>
+        <h2>{words.waitsForSeller(seller)}</h2>
+        <p>{words.waitsChange}</p>
+      </>
+    );
+  }
+  return (
+    <>
+      <h2>{action.heading}</h2>
+      {/* A normal comment does not stop the agreement. */}
+      {state === 'freelancer' && <p>{words.waitsText}</p>}
+      <p>{action.text(newest.number)}</p>
+      {address && (
+        <>
+          <form method="post" action={`${address}/agree`} class="stack">
+            <input type="hidden" name="version" value={newest.id} />
+            <div class="field">
+              <label>
+                <span>{words.fullName}</span>
+                <input class="input" name="name" autocomplete="name" maxlength={120} required />
+              </label>
+              {error?.versionId === newest.id && (
+                <p class="error" role="alert">
+                  {error.text}
+                </p>
+              )}
+            </div>
+            <button type="submit" class="button">
+              {action.button}
+            </button>
+          </form>
+          <details class="decline">
+            <summary>{words.no}</summary>
+            <form method="post" action={`${address}/decline`} class="stack">
+              <input type="hidden" name="version" value={newest.id} />
+              <div class="field">
+                <label>
+                  <span>{words.noReason}</span>
+                  <textarea class="input" name="note" rows={3} maxlength={2000} />
+                </label>
+              </div>
+              <button type="submit" class="button button-quiet">
+                {words.noSend}
+              </button>
+            </form>
+          </details>
+        </>
+      )}
+    </>
+  );
+};
+
+const SentDocument = (props: ActionProps & { isOnly: boolean }) => {
+  const { sent, words, seller, address, showsChangesOf, isOnly } = props;
+  const { thread, newest, changes, state } = sent;
+  const { title, content, currency } = newest.body;
+  const lines = linesIn(content);
+  const showsOld = showsChangesOf === thread.id;
+  const canComment = address && !thread.agreement && state !== 'closed';
+  const orphans = thread.comments.filter(({ lineId }) => !lines.has(lineId));
+  const changed = changes && changes.lines.size + changes.removed.length > 0;
+  return (
+    <article class="sent" id={`document-${thread.id}`}>
+      <div class="sent-text">
+        <div class="sent-head">
+          <div>
+            {!isOnly && <h2 class="sent-title">{title}</h2>}
+            <p class="soft">{words.version(newest.number)}</p>
+          </div>
+          {changed && address && (
+            <a
+              class="button button-quiet"
+              href={showsOld ? address : `${address}?changes=${thread.id}`}
+            >
+              {showsOld ? words.hideChanges : words.showChanges}
+            </a>
+          )}
+        </div>
+        <DocumentText
+          content={content}
+          currency={currency}
+          words={words}
+          prefix={thread.id.slice(0, 8)}
+          changes={changes}
+          showsOld={showsOld}
+          below={(line) => (
+            <>
+              <Comments
+                comments={thread.comments.filter(({ lineId }) => lineId === line.attrs?.id)}
+                words={words}
+                seller={seller}
+              />
+              {canComment && (
+                <CommentForm address={address} versionId={newest.id} line={line} words={words} />
+              )}
+            </>
+          )}
+        />
+        {orphans.length > 0 && (
+          <section class="removed">
+            <h3>{words.oldLine}</h3>
+            <Comments comments={orphans} words={words} seller={seller} />
+          </section>
+        )}
+      </div>
+      <section class="act card stack">
+        <ActionCard {...props} />
+      </section>
+    </article>
+  );
+};
+
+/** All documents that were sent to the customer. The newest one is first. */
+export const CustomerPage = (props: CustomerPageProps) => {
+  const { project, words, seller, timeZone, banner, address } = props;
+  const today = dateIn(timeZone);
+  const sent = project.threads
+    .flatMap((thread): Sent[] => {
+      const [newest, before] = thread.versions;
+      if (!newest) return [];
+      return [
+        {
+          thread,
+          newest,
+          state: stateOf(thread, today),
+          changes: before ? compare(before.body.content, newest.body.content) : null,
+        },
+      ];
+    })
+    .sort((a, b) => b.newest.sentAt - a.newest.sentAt);
+  const [first] = sent;
+  const title = sent.length === 1 && first ? first.newest.body.title : project.title;
+  return (
+    <Document title={title}>
+      <a href="#main" class="skip-link">
+        {words.skip}
+      </a>
+      {banner}
+      <header class="hero">
+        <div class="hero-in">
+          <p>
+            <strong>{seller}</strong> {words.forCustomer} {project.customer}
+          </p>
+          <h1>{title}</h1>
+          <p class="hero-now" role="status">
+            {sent.length ? sentenceOf(sent, words, seller, today) : words.withdrawnText(seller)}
+          </p>
+          <Steps steps={stepsOf(sent, words, timeZone)} label={words.steps.label} />
+        </div>
+      </header>
+      <main id="main" class="hero-main">
+        {sent.map((one) => (
+          <SentDocument {...props} sent={one} today={today} isOnly={sent.length === 1} />
+        ))}
+        {address && <p class="soft footer">{words.footer}</p>}
+      </main>
+    </Document>
+  );
+};

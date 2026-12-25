@@ -26,7 +26,11 @@ export const item = (id: string, attrs: Partial<ItemAttrs> & Json = {}, title = 
   ],
 });
 
-export const scope = (...items: Json[]) => ({ type: 'scope', content: items });
+export const scope = (...items: Json[]) => ({
+  type: 'scope',
+  attrs: { showsEffort: false },
+  content: items,
+});
 
 export const doc = (...content: Json[]) => ({ type: 'doc', content });
 

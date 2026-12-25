@@ -5,6 +5,12 @@ import { ORIGIN } from './settings';
 const text = (value: string) => (value ? { content: [{ type: 'text', text: value }] } : {});
 export const paragraph = (value = '') => ({ type: 'paragraph', ...text(value) });
 
+export const heading = (value: string) => ({
+  type: 'heading',
+  attrs: { level: 2 },
+  ...text(value),
+});
+
 interface Item extends Partial<ItemAttrs> {
   title?: string;
   details?: string;

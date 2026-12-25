@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../env';
+import { dateIn } from '../lib/days';
 import { render } from '../ui/render';
 import { EMPTY, readProject } from './form';
 import { createProject, listProjects } from './repository';
@@ -10,7 +11,7 @@ export const projectRoutes = new Hono<AppEnv>();
 projectRoutes.get('/', (c) => c.redirect('/projects', 303));
 
 projectRoutes.get('/projects', async (c) =>
-  render(c, <ProjectsPage projects={await listProjects(c.env.DB)} />),
+  render(c, <ProjectsPage projects={await listProjects(c.env.DB, dateIn(c.env.TIME_ZONE))} />),
 );
 
 projectRoutes.get('/projects/new', (c) => render(c, <NewProjectPage fields={EMPTY} />));

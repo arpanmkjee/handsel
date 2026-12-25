@@ -4,7 +4,7 @@ import type { NodeView, ViewMutationRecord } from '@tiptap/pm/view';
 import { totalOf } from '../../documents/scope';
 import { en } from '../../i18n/en';
 import type { DocJson } from '../schema';
-import { button, make } from './dom';
+import { button, check, make } from './dom';
 import { insertItem } from './keys';
 import type { Money } from './money';
 
@@ -15,6 +15,7 @@ export class ScopeView implements NodeView {
   readonly dom: HTMLElement;
   readonly contentDOM = make('div');
   private readonly total = make('strong');
+  private readonly effort: ReturnType<typeof check>;
 
   constructor(
     private node: Node,
@@ -26,17 +27,25 @@ export class ScopeView implements NodeView {
       const position = getPos();
       if (position !== undefined) insertItem(editor, position + this.node.nodeSize - 1);
     });
+    this.effort = check(t.showEffort, (showsEffort) => {
+      const position = getPos();
+      if (position === undefined) return;
+      const { tr } = editor.state;
+      editor.view.dispatch(tr.setNodeAttribute(position, 'showsEffort', showsEffort));
+    });
     const end = make(
       'div',
       { className: 'scope-end', contentEditable: 'false' },
       make('p', { className: 'scope-total' }, make('span', { textContent: t.total }), this.total),
       add,
+      this.effort.label,
     );
     this.dom = make('div', { className: 'scope' }, this.contentDOM, end);
     this.show();
   }
 
   private show() {
+    this.effort.input.checked = this.node.attrs.showsEffort;
     this.total.textContent = this.money.format(totalOf(this.node.toJSON() as DocJson));
   }
 

@@ -7,6 +7,10 @@ export interface Bindings {
   FREELANCER_NAME: string;
   /** IANA name, such as "Europe/Berlin". It decides when a new day starts. */
   TIME_ZONE: string;
+  /** Optional. With these three, the freelancer gets an email about each comment and agreement. */
+  RESEND_API_KEY?: string;
+  EMAIL_FROM?: string;
+  FREELANCER_EMAIL?: string;
 }
 
 export interface AppEnv {

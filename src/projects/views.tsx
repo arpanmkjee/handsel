@@ -1,6 +1,7 @@
 import { en } from '../i18n/en';
 import type { Errors } from '../lib/form';
 import { CURRENCIES } from '../lib/money';
+import { StateMark } from '../sending/views';
 import { Field } from '../ui/field';
 import { Page } from '../ui/layout';
 import { MAX_NAME, type ProjectFields } from './form';
@@ -22,13 +23,20 @@ export const ProjectsPage = ({ projects }: { projects: Project[] }) => (
       <ul class="projects">
         {projects.map((project) => (
           <li class="card">
-            <h2>{project.title}</h2>
+            <h2>
+              <a href={`/projects/${project.id}`}>{project.title}</a>
+            </h2>
             <p class="soft">{project.customer}</p>
-            {project.documents.map((document) => (
-              <a href={`/documents/${document.id}`} class="button button-quiet">
-                {t.templates[document.template] ?? document.title}
-              </a>
-            ))}
+            <ul class="rows">
+              {project.documents.map((document) => (
+                <li>
+                  <a href={`/documents/${document.id}`}>
+                    <strong>{t.templates[document.template] ?? document.title}</strong>
+                  </a>
+                  <StateMark state={document.state} />
+                </li>
+              ))}
+            </ul>
           </li>
         ))}
       </ul>

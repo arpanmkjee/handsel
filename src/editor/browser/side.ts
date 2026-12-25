@@ -1,20 +1,15 @@
 import type { Editor } from '@tiptap/core';
 import { en } from '../../i18n/en';
 import type { ItemAttrs } from '../schema';
-import { button, byId, make } from './dom';
-import { selectedItem, setItem, valueWriter } from './lines';
+import type { Comments } from './comments';
+import { button, byId, check, make } from './dom';
+import { findLine, findScope, selectedIds, selectedItem, setItem, valueWriter } from './lines';
 import { moveLine } from './move';
 
 const t = en.editor.side;
 
-const check = (label: string, onchange: (isOn: boolean) => void) => {
-  const input = make('input', { type: 'checkbox' });
-  input.addEventListener('change', () => onchange(input.checked));
-  return { input, label: make('label', { className: 'check' }, input, label) };
-};
-
 /** The narrow area beside the page. It shows only what belongs to the selected line. */
-export function addSide(editor: Editor) {
+export function addSide(editor: Editor, comments: Comments) {
   const side = byId('side');
   let itemId = '';
 
@@ -40,13 +35,14 @@ export function addSide(editor: Editor) {
   const move = (direction: -1 | 1) => () => {
     moveLine(editor, direction);
   };
+  const whoSees = make('p', { className: 'soft' });
   const itemPart = make(
     'div',
     { className: 'stack' },
     make('div', {}, included.label, undated.label),
     effort.field,
     assumptions.field,
-    make('p', { className: 'soft', textContent: t.private }),
+    whoSees,
   );
   const actions = make(
     'div',
@@ -65,10 +61,13 @@ export function addSide(editor: Editor) {
         .run();
     }),
   );
-  const panel = make('div', { className: 'stack' }, heading, itemPart, actions);
+  const said = make('div', { className: 'stack' });
+  const panel = make('div', { className: 'stack' }, heading, said, itemPart, actions);
+  const open = make('div', { className: 'stack' });
   const hint = make(
     'div',
     { className: 'stack' },
+    open,
     make('h2', { textContent: t.hint }),
     make('p', { className: 'soft', textContent: t.hintText }),
   );
@@ -77,6 +76,49 @@ export function addSide(editor: Editor) {
   const setValue = (input: HTMLTextAreaElement, value: string) => {
     if (input.value !== value) input.value = value;
   };
+  /** Without a selected line, all comments that wait for a reply are here. */
+  const showOpen = () => {
+    const waiting = comments.open();
+    open.replaceChildren(
+      ...(waiting.length ? [make('h2', { textContent: en.editor.comments.open })] : []),
+      ...waiting.map((comment) => {
+        if (!findLine(editor.state, comment.lineId)) {
+          const gone = `${en.editor.comments.gone} “${comment.lineText}”`;
+          return comments.show(comment, [make('p', { className: 'soft', textContent: gone })]);
+        }
+        const go = button(en.editor.comments.go, 'button button-quiet', () => goTo(comment.lineId));
+        const text = make('blockquote', { textContent: comment.body });
+        return make('section', { className: 'side-comment stack' }, text, go);
+      }),
+    );
+  };
+  const goTo = (lineId: string) => {
+    const line = findLine(editor.state, lineId);
+    if (line) {
+      editor
+        .chain()
+        .setTextSelection(line.position + 1)
+        .focus()
+        .scrollIntoView()
+        .run();
+      return;
+    }
+    // The line is gone, so its comment is in the list of all open comments.
+    hasStarted = false;
+    show();
+    side.classList.add('is-open');
+    side.querySelector<HTMLElement>('textarea')?.focus();
+  };
+  let shownComments = '';
+  /** Builds the comments again only for another line, so that a half-written reply stays. */
+  const showSaid = (ids: string[]) => {
+    const about = comments.about(ids);
+    const key = about.map(({ id, result }) => `${id}:${result}`).join();
+    if (key === shownComments) return about.length > 0;
+    shownComments = key;
+    said.replaceChildren(...about.map((comment) => comments.show(comment)));
+    return about.length > 0;
+  };
   let hasStarted = false;
   const show = () => {
     const item = selectedItem(editor.state);
@@ -84,7 +126,8 @@ export function addSide(editor: Editor) {
     hint.hidden = hasLine;
     panel.hidden = !hasLine;
     itemPart.hidden = !item;
-    side.classList.toggle('is-open', hasLine && item !== null);
+    const hasComments = showSaid(hasLine ? selectedIds(editor.state) : []);
+    side.classList.toggle('is-open', hasLine && (item !== null || hasComments));
     if (!item) {
       heading.textContent = t.line;
       return;
@@ -94,6 +137,8 @@ export function addSide(editor: Editor) {
     heading.textContent = item.node.child(0).textContent || t.newItem;
     included.input.checked = attrs.isIncluded;
     undated.input.checked = attrs.isUndated;
+    const isOpen = findScope(editor.state)?.node.attrs.showsEffort;
+    whoSees.textContent = isOpen ? t.open : t.private;
     setValue(effort.input, attrs.effort);
     setValue(assumptions.input, attrs.assumptions);
   };
@@ -117,5 +162,11 @@ export function addSide(editor: Editor) {
   editor.on('focus', start);
   editor.on('selectionUpdate', start);
   editor.on('update', show);
+  comments.onChange(() => {
+    showOpen();
+    show();
+  });
+  showOpen();
   show();
+  return { goTo };
 }

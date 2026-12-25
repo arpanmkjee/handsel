@@ -35,6 +35,8 @@ export const extensions: Extensions = [
     horizontalRule: false,
     strike: false,
     underline: false,
+    // It would change a document that somebody only opens.
+    trailingNode: false,
     heading: { levels: [2, 3] },
   }),
   SafeLink,

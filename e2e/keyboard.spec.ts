@@ -169,7 +169,7 @@ test('writes a complete proposal with the keyboard only', async ({ page }) => {
   await page.keyboard.press('F8');
   await expect(priceOf(page)).toBeFocused();
   await page.keyboard.type('1200');
-  await expect(page.getByRole('button', { name: 'Ready to send' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send version 1' })).toBeVisible();
   await reload(page);
   await expect(itemsOf(page).getByLabel('Date')).toHaveValue('2027-02-01');
   await expect(priceOf(page)).toHaveValue('€1,200');

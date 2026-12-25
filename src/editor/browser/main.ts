@@ -1,10 +1,11 @@
 import { Editor } from '@tiptap/core';
-import type { OpenDocument } from '../../documents/document';
+import type { EditorData } from '../../documents/document';
 import { plainText } from '../../documents/text';
 import { en } from '../../i18n/en';
 import { createSaver, type SaveBody, type SaveResult, type SaveState } from '../save';
 import { type DocJson, extensions } from '../schema';
 import { showChoice } from './choice';
+import { createComments } from './comments';
 import { copiesOf } from './copies';
 import { byId, make } from './dom';
 import { addFormatBar, linkKey } from './format';
@@ -15,13 +16,13 @@ import { addMissing } from './missing';
 import { moneyIn } from './money';
 import { MoveKeys } from './move';
 import { Paste } from './paste';
-import { Hints } from './placeholders';
+import { hintsWith } from './placeholders';
 import { ScopeView } from './scope-view';
 import { addSide } from './side';
 import { insertsWith, slashWith } from './slash';
 
 const t = en.editor;
-const start: OpenDocument = JSON.parse(byId('document').textContent ?? '');
+const start: EditorData = JSON.parse(byId('document').textContent ?? '');
 const money = moneyIn(start.currency);
 const copies = copiesOf(start.id);
 const titleField = byId<HTMLTextAreaElement>('title');
@@ -80,6 +81,8 @@ const views: Record<string, object> = {
   },
 };
 
+const comments = createComments(start.comments, start.sentNumber);
+
 const editor = new Editor({
   element: byId('text'),
   injectCSS: false,
@@ -90,7 +93,7 @@ const editor = new Editor({
     }),
     ItemKeys,
     MoveKeys,
-    Hints,
+    hintsWith(comments),
     Paste,
     slashWith(insertsWith(() => projectScope)),
   ],
@@ -105,7 +108,10 @@ const content = () => editor.getJSON() as DocJson;
 const title = () => titleField.value.replace(/\s+/g, ' ').trim();
 const myText = () => plainText(title(), content(), money.format);
 
+let isSaved = true;
+
 function showState(next: SaveState) {
+  isSaved = next === 'saved';
   state.textContent = t.states[next];
   if (next === 'signed-out') {
     state.append(
@@ -155,8 +161,20 @@ byId('insert').addEventListener('click', () => {
 window.addEventListener('online', () => void saver.flush());
 document.addEventListener('visibilitychange', () => void saver.flush());
 
-addSide(editor);
-addMissing(editor, start.template);
+/** Goes to another page only after the text is saved. */
+async function leaveTo(path: string) {
+  await saver.flush();
+  if (isSaved) location.assign(path);
+}
+byId('view').addEventListener('click', (event) => {
+  event.preventDefault();
+  void leaveTo(`/documents/${start.id}/preview`);
+});
+
+// The marks of the lines follow the comments.
+comments.onChange(() => editor.view.dispatch(editor.state.tr));
+const side = addSide(editor, comments);
+addMissing(editor, start, comments, side, leaveTo);
 addFormatBar(editor);
 
 /** Uses text that an earlier page could not save, or lets the person choose. */

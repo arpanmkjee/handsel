@@ -56,6 +56,7 @@ const KEYS: Record<string, string> = {
   'data-effort': 'effort',
   'data-assumptions': 'assumptions',
   'data-video': 'url',
+  'data-open': 'showsEffort',
 };
 const isBoolean = (value: unknown) => typeof value === 'boolean';
 const isTrue = (text: string) => text === 'true';
@@ -107,8 +108,14 @@ const Scope = Node.create({
   content: 'scopeItem*',
   defining: true,
   isolating: true,
+  // The customer sees effort and assumptions only when the freelancer wants it.
+  addAttributes: () => ({ showsEffort: attribute('data-open', false, isBoolean, isTrue) }),
   parseHTML: () => [{ tag: '[data-scope]' }],
-  renderHTML: () => ['div', { 'data-scope': '' }, 0],
+  renderHTML: ({ HTMLAttributes }) => [
+    'div',
+    mergeAttributes(HTMLAttributes, { 'data-scope': '' }),
+    0,
+  ],
 });
 
 const isVideoLink = (value: unknown) => typeof value === 'string' && videoIn(value) !== null;

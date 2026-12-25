@@ -18,6 +18,16 @@ export function selectedItem({ selection }: EditorState): Line | null {
   return null;
 }
 
+/** The ids of everything around the cursor, such as a paragraph in a list. */
+export function selectedIds({ selection: { $from } }: EditorState): string[] {
+  const ids: string[] = [];
+  for (let depth = $from.depth; depth > 0; depth--) {
+    const { id } = $from.node(depth).attrs;
+    if (id) ids.push(id);
+  }
+  return ids;
+}
+
 export function findLine(state: EditorState, id: string): Line | null {
   let found: Line | null = null;
   state.doc.descendants((node, position) => {

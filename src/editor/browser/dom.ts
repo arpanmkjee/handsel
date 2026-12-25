@@ -17,6 +17,13 @@ export function make<Tag extends keyof HTMLElementTagNameMap>(
 export const button = (label: string, className: string, onclick: () => void) =>
   make('button', { type: 'button', className, textContent: label, onclick });
 
+/** A checkbox with its label. */
+export const check = (label: string, onchange: (isOn: boolean) => void) => {
+  const input = make('input', { type: 'checkbox' });
+  input.addEventListener('change', () => onchange(input.checked));
+  return { input, label: make('label', { className: 'check' }, input, label) };
+};
+
 export function byId<Type extends HTMLElement>(id: string): Type {
   const element = document.getElementById(id);
   if (!element) throw new Error(`The page has no element ${id}.`);
