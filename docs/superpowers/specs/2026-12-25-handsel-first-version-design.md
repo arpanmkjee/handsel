@@ -193,7 +193,7 @@ Transcripts, notes and source words are deleted 30 days after the project is agr
 
 Handsel takes these choices from Dayline: one picture that carries real information, one status sentence, large serif headings, calm white cards, large controls and buttons that say what happens. The freelancer’s logo and color come first on the customer page.
 
-**The theme is open.** The proposal is **Thread**: one thread runs from the first call to the agreement, and each document is a knot on it. The other ideas are “Letter and seal” and “First coin”. Arpan chooses from pictures of all three.
+**The theme is Thread.** One thread runs from the first call to the agreement, and each document is a knot on it. The colors are deep green, off-white and brass. On a phone, the names of the steps must stay easy to read.
 
 ## Data and technology
 
@@ -234,6 +234,6 @@ The content of a document is one structured text in which each line has a fixed 
 
 ## Open points
 
-- **For Arpan:** choose the theme from the pictures.
+- **For Arpan:** one real transcript, or the choice to start with a made-up one.
 - **For a lawyer:** whether the agreement is a sufficient signature in each country where it is used. The freelancer runs the server, so the record is not independent proof.
 - **Name:** trademarks are not checked.

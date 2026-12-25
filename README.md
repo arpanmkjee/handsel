@@ -6,5 +6,6 @@
 > There is no code yet. This repository holds the approved spec of the first version.
 
 - [Spec of the first version](docs/superpowers/specs/2026-12-25-handsel-first-version-design.md)
+- [Build plan of the editor](docs/superpowers/plans/2026-12-25-editor.md)
 
 License: [MIT](LICENSE)
