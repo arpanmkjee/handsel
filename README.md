@@ -1,9 +1,9 @@
 # Handsel
 
-**From first call to signed scope.** Handsel is an open source offer tool for freelancers. It turns a meeting transcript into a scope that shows its sources, and it handles each change request until the customer signs.
+**From first call to agreed project.** Handsel is an open source tool for freelancers. It turns a meeting transcript into a proposal that shows its sources. The freelancer finishes it in one editor, and the customer comments and agrees on one page.
 
 > [!IMPORTANT]
-> There is no code yet. This repository holds the approved spec, and a wider version with more documents is in work.
+> There is no code yet. This repository holds the approved spec of the first version.
 
 - [Spec of the first version](docs/superpowers/specs/2026-12-25-handsel-first-version-design.md)
 
