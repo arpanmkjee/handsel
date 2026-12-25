@@ -22,12 +22,24 @@ export default defineConfig({
   projects: [
     { name: 'setup', testMatch: 'freelancer.setup.ts' },
     ...[
-      { name: 'desktop', use: devices['Desktop Chrome'], testIgnore: 'phone.spec.ts' },
+      {
+        name: 'desktop',
+        use: devices['Desktop Chrome'],
+        testIgnore: ['phone.spec.ts', 'speed.spec.ts'],
+      },
       { name: 'phone', use: devices['Pixel 7'], testMatch: ['phone.spec.ts', 'pages.spec.ts'] },
     ].map(({ use, ...project }) => ({
       ...project,
       dependencies: ['setup'],
       use: { ...use, storageState: FREELANCER_STATE },
     })),
+    {
+      // After all others and one at a time, because other tests take time from the processor.
+      name: 'speed',
+      testMatch: 'speed.spec.ts',
+      fullyParallel: false,
+      dependencies: ['desktop', 'phone'],
+      use: { ...devices['Desktop Chrome'], storageState: FREELANCER_STATE },
+    },
   ],
 });
