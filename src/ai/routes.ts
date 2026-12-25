@@ -1,20 +1,16 @@
 import { Hono } from 'hono';
-import { stream } from 'hono/streaming';
 import { openDocument } from '../documents/repository';
 import type { AppEnv } from '../env';
 import { ID } from '../lib/id';
-import { writeDraft } from './draft';
+import { readSettings } from '../library/settings';
 import { WAYS, type Way } from './events';
 import { improve } from './improve';
-import type { Proof } from './lines';
 import { targetsIn } from './sections';
 import { aiOf } from './service';
 import { addSource, deleteSource, readProofs, readSources, saveProofs } from './sources';
+import { readCall, streamDraft } from './stream';
 
 export const aiRoutes = new Hono<AppEnv>();
-
-/** About five hours of talking. */
-const MAX_SOURCE = 300_000;
 
 const readJson = async <Body>(request: { json(): Promise<unknown> }): Promise<Partial<Body>> => {
   const body = await request.json().catch(() => null);
@@ -25,11 +21,10 @@ const readJson = async <Body>(request: { json(): Promise<unknown> }): Promise<Pa
 aiRoutes.post(`/documents/${ID}/draft`, async (c) => {
   const document = await openDocument(c.env.DB, c.req.param('id'));
   if (!document) return c.json({ error: 'missing' }, 404);
-  const { text } = await readJson<{ text: unknown }>(c.req);
-  const body = typeof text === 'string' ? text.trim() : '';
-  if (body.length > MAX_SOURCE) return c.json({ error: 'long' }, 422);
+  const call = await readCall(c);
+  if ('error' in call) return c.json(call, 422);
   // First, so that the text is safe when the AI fails.
-  if (body) await addSource(c.env.DB, document.projectId, 'call', body).run();
+  if (call.text) await addSource(c.env.DB, document.projectId, 'call', call.text).run();
 
   const ai = aiOf(c.env);
   if (!ai) return c.json({ error: 'no-ai' }, 503);
@@ -38,23 +33,11 @@ aiRoutes.post(`/documents/${ID}/draft`, async (c) => {
   const targets = targetsIn(document.content);
   if (targets.length === 0) return c.json({ error: 'full' }, 422);
 
-  c.header('Content-Type', 'application/x-ndjson; charset=utf-8');
-  return stream(c, async (out) => {
-    const proofs: Proof[] = [];
-    try {
-      const { customer } = document;
-      const input = { targets, sources, customer, seller: c.env.FREELANCER_NAME };
-      for await (const { event, proof } of writeDraft(ai, input)) {
-        // The last line says that the proofs are saved too.
-        if (event.type === 'end' || event.type === 'failed') await saveProofs(c.env.DB, proofs);
-        if (proof) proofs.push(proof);
-        await out.write(`${JSON.stringify(event)}\n`);
-        if (out.aborted) return;
-      }
-    } finally {
-      if (out.aborted && proofs.length) await saveProofs(c.env.DB, proofs);
-    }
-  });
+  const { name: seller } = await readSettings(c.env);
+  const { customer } = document;
+  return streamDraft(c, ai, { targets, sources, customer, seller }, (proofs) =>
+    saveProofs(c.env.DB, proofs),
+  );
 });
 
 aiRoutes.post(`/documents/${ID}/improve`, async (c) => {

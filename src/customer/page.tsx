@@ -22,6 +22,7 @@ import { DocumentText } from './document';
 export interface CustomerPageProps {
   project: ProjectThreads;
   seller: string;
+  hasLogo?: boolean;
   words: CustomerWords;
   timeZone: string;
   /** The address of the page, for its forms. Null shows the page without any form. */
@@ -359,7 +360,7 @@ const SentDocument = (props: ActionProps & { isOnly: boolean }) => {
 
 /** All documents that were sent to the customer. The newest one is first. */
 export const CustomerPage = (props: CustomerPageProps) => {
-  const { project, words, seller, timeZone, banner, address } = props;
+  const { project, words, seller, hasLogo, timeZone, banner, address } = props;
   const today = dateIn(timeZone);
   const sent = project.threads
     .flatMap((thread): Sent[] => {
@@ -385,6 +386,7 @@ export const CustomerPage = (props: CustomerPageProps) => {
       {banner}
       <header class="hero">
         <div class="hero-in">
+          {hasLogo && <img class="hero-logo" src="/logo" alt="" />}
           <p>
             <strong>{seller}</strong> {words.forCustomer} {project.customer}
           </p>

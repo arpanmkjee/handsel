@@ -23,7 +23,7 @@ export const Thread = ({ knots }: { knots: number }) => (
 const Needle = () => (
   <>
     <path d="M-10-8C10-11 50-6 122 0C50 6 10 11-10 8C-18 5-18-5-10-8Z" fill="#e9efe9" />
-    <ellipse cx="4" cy="0" rx="10" ry="3.4" fill="#12382f" />
+    <ellipse cx="4" cy="0" rx="10" ry="3.4" class="needle-eye" />
   </>
 );
 

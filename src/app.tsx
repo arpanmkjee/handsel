@@ -10,7 +10,10 @@ import { documentRoutes } from './documents/routes';
 import type { AppEnv } from './env';
 import { en } from './i18n/en';
 import { isLocal, secretProblems } from './lib/settings';
+import { brandRoutes } from './library/brand';
+import { libraryRoutes } from './library/routes';
 import { projectRoutes } from './projects/routes';
+import { sampleRoutes } from './sample/routes';
 import { sendingRoutes } from './sending/routes';
 import { MessagePage } from './ui/layout';
 import { render } from './ui/render';
@@ -71,8 +74,11 @@ app.onError((error, c) => {
 // unless it is placed higher on purpose.
 app.route('/', authRoutes);
 app.route('/', customerRoutes);
+app.route('/', brandRoutes);
+app.route('/', sampleRoutes);
 app.use(requireFreelancer);
 app.route('/', projectRoutes);
 app.route('/', documentRoutes);
 app.route('/', sendingRoutes);
 app.route('/', aiRoutes);
+app.route('/', libraryRoutes);

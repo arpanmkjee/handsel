@@ -1,6 +1,8 @@
+import { nameOf } from '../documents/templates';
 import { en } from '../i18n/en';
 import type { Errors } from '../lib/form';
 import { CURRENCIES } from '../lib/money';
+import type { TemplateNote } from '../library/repository';
 import { StateMark } from '../sending/views';
 import { Field } from '../ui/field';
 import { Page } from '../ui/layout';
@@ -18,7 +20,12 @@ export const ProjectsPage = ({ projects }: { projects: Project[] }) => (
       </a>
     </div>
     {projects.length === 0 ? (
-      <p>{t.empty}</p>
+      <>
+        <p>{t.empty}</p>
+        <p>
+          <a href="/sample">{en.sample.open}</a>
+        </p>
+      </>
     ) : (
       <ul class="projects">
         {projects.map((project) => (
@@ -31,7 +38,7 @@ export const ProjectsPage = ({ projects }: { projects: Project[] }) => (
               {project.documents.map((document) => (
                 <li>
                   <a href={`/documents/${document.id}`}>
-                    <strong>{t.templates[document.template] ?? document.title}</strong>
+                    <strong>{nameOf(document.template)}</strong>
                   </a>
                   <StateMark state={document.state} />
                 </li>
@@ -47,9 +54,28 @@ export const ProjectsPage = ({ projects }: { projects: Project[] }) => (
 interface NewProjectProps {
   fields: ProjectFields;
   errors?: Errors<keyof ProjectFields>;
+  templates: TemplateNote[];
+  /** The keys of the templates that are on. */
+  chosen: string[];
 }
 
-export const NewProjectPage = ({ fields, errors = {} }: NewProjectProps) => (
+export const TemplateChoice = ({
+  templates,
+  chosen,
+  legend,
+}: Pick<NewProjectProps, 'templates' | 'chosen'> & { legend: string }) => (
+  <fieldset class="choice-list">
+    <legend>{legend}</legend>
+    {templates.map(({ key, name }) => (
+      <label class="check">
+        <input type="checkbox" name="template" value={key} checked={chosen.includes(key)} />
+        {name || en.library.noName}
+      </label>
+    ))}
+  </fieldset>
+);
+
+export const NewProjectPage = ({ fields, errors = {}, templates, chosen }: NewProjectProps) => (
   <Page title={t.create}>
     <form method="post" action="/projects" class="card stack narrow">
       <h1>{t.createTitle}</h1>
@@ -92,6 +118,10 @@ export const NewProjectPage = ({ fields, errors = {} }: NewProjectProps) => (
           </option>
         ))}
       </Field>
+      <details open={chosen.join() !== 'proposal'}>
+        <summary>{t.moreDocuments}</summary>
+        <TemplateChoice templates={templates} chosen={chosen} legend={t.whichDocuments} />
+      </details>
       <button type="submit" class="button">
         {t.submit}
       </button>

@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import type { Node as TextNode } from '@tiptap/pm/model';
+import type { EditorData } from '../../documents/document';
 import { en } from '../../i18n/en';
 import { isDate } from '../../lib/dates';
 import { isSafeLink, MAX_INSTRUCTION } from '../schema';
@@ -17,6 +18,7 @@ import {
 } from './lines';
 import { moveLine } from './move';
 import type { Proofs } from './proofs';
+import { keepSelected } from './saved';
 
 const t = en.editor.side;
 
@@ -42,6 +44,7 @@ const VALUES: ValueField[] = [
 ];
 
 interface Parts {
+  data: EditorData;
   comments: Comments;
   proofs: Proofs;
   draft: HTMLElement;
@@ -55,7 +58,7 @@ function selectedHeading(editor: Editor): TextNode | null {
 }
 
 /** The narrow area beside the page. It shows only what belongs to the selected line. */
-export function addSide(editor: Editor, { comments, proofs, draft }: Parts) {
+export function addSide(editor: Editor, { data, comments, proofs, draft }: Parts) {
   const side = byId('side');
   let itemId = '';
 
@@ -136,7 +139,15 @@ export function addSide(editor: Editor, { comments, proofs, draft }: Parts) {
         .focus()
         .run();
     }),
+    ...(data.mode === 'sample'
+      ? []
+      : [
+          button(t.keep, 'button button-quiet', async () => {
+            kept.textContent = await keepSelected(editor, data);
+          }),
+        ]),
   );
+  const kept = make('p', { role: 'status', className: 'soft' });
 
   // What the AI writes below a heading. It belongs to the document, and no customer sees it.
   let headingId = '';
@@ -173,6 +184,7 @@ export function addSide(editor: Editor, { comments, proofs, draft }: Parts) {
     itemPart,
     instructionPart,
     actions,
+    kept,
   );
   const open = make('div', { className: 'stack' });
   const hint = make('div', { className: 'stack' }, open, draft);

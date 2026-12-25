@@ -1,5 +1,6 @@
 import type { SourceNote } from '../ai/events';
 import type { DocJson } from '../editor/schema';
+import type { SavedPart } from '../library/parts';
 import type { Comment, State } from '../sending/state';
 import type { Action } from './actions';
 
@@ -25,6 +26,10 @@ export interface OpenDocument extends Revisions {
 
 /** What the editor page gets. */
 export interface EditorData extends OpenDocument {
+  /** The sample keeps everything in the browser. */
+  mode: 'document' | 'template' | 'sample';
+  /** Where the page saves, and where its other pages are. */
+  address: string;
   state: State;
   /** The newest number that the customer has, or 0. */
   sentNumber: number;
@@ -36,6 +41,8 @@ export interface EditorData extends OpenDocument {
   quotes: Record<string, string[]>;
   /** The name of the AI service, or null without a key. */
   ai: string | null;
+  /** What the freelancer kept for other projects. */
+  parts: SavedPart[];
 }
 
 export interface SaveInput extends Revisions {

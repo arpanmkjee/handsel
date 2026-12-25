@@ -180,7 +180,7 @@ function insertList(editor: Editor) {
   };
 }
 
-export const slashWith = (inserts: Insert[]) =>
+export const slashWith = (inserts: () => Insert[]) =>
   Extension.create({
     name: 'slash',
     // Before the keys of the items, so that Enter chooses from the list.
@@ -192,7 +192,7 @@ export const slashWith = (inserts: Insert[]) =>
           editor,
           char: '/',
           items: ({ query }) =>
-            inserts.filter((insert) => insert.isPossible(editor) && matches(insert, query)),
+            inserts().filter((insert) => insert.isPossible(editor) && matches(insert, query)),
           command: ({ range, props }) => {
             editor.chain().focus().deleteRange(range).run();
             props.run(editor);

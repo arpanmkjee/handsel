@@ -43,7 +43,7 @@ async function askLink(editor: Editor) {
 }
 
 /** The buttons for selected text. They show only while text is selected. */
-export function addFormatBar(editor: Editor, { id, ai }: Pick<EditorData, 'id' | 'ai'>) {
+export function addFormatBar(editor: Editor, { id, ai, mode }: EditorData) {
   const marks = {
     bold: button(t.bold, 'format-button', () => editor.chain().focus().toggleBold().run()),
     italic: button(t.italic, 'format-button', () => editor.chain().focus().toggleItalic().run()),
@@ -57,7 +57,7 @@ export function addFormatBar(editor: Editor, { id, ai }: Pick<EditorData, 'id' |
     'div',
     { className: 'format-bar', role: 'toolbar', ariaLabel: t.label, hidden: true },
     ...Object.values(marks),
-    ...(ai ? [...Object.values(ways), two] : []),
+    ...(ai && mode === 'document' ? [...Object.values(ways), two] : []),
   );
   // Without this, a click takes the selection away before the button acts.
   bar.addEventListener('mousedown', (event) => event.preventDefault());

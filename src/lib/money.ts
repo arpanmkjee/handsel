@@ -5,9 +5,25 @@ export const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'INR', 'AED', 'SAR', 'KWD
 /** In the smallest unit of a currency. */
 export const MAX_PRICE = 1_000_000_000;
 
+const formats = new Map<string, Intl.NumberFormat>();
+
+/** Making a format is slow, and the editor needs one for each letter. */
+function formatOf(currency: string, locale: string): Intl.NumberFormat {
+  const key = `${locale} ${currency}`;
+  let format = formats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency,
+      trailingZeroDisplay: 'stripIfInteger',
+    });
+    formats.set(key, format);
+  }
+  return format;
+}
+
 export const decimalsOf = (currency: string): number =>
-  new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
-    .maximumFractionDigits ?? 2;
+  formatOf(currency, 'en').resolvedOptions().maximumFractionDigits ?? 2;
 
 /**
  * Reads a typed price into the smallest unit of the currency. "1,200" and
@@ -32,8 +48,4 @@ export function priceText(amount: number, currency: string): string {
 }
 
 export const formatPrice = (amount: number, currency: string, locale = 'en') =>
-  new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency,
-    trailingZeroDisplay: 'stripIfInteger',
-  }).format(amount / 10 ** decimalsOf(currency));
+  formatOf(currency, locale).format(amount / 10 ** decimalsOf(currency));

@@ -16,6 +16,7 @@ export const Document = ({ title, head, children }: DocumentProps) => (
       <title>{`${title} · Handsel`}</title>
       <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
       <link rel="stylesheet" href="/styles.css" />
+      <link rel="stylesheet" href="/brand.css" />
       <meta name="robots" content="noindex" />
       {head}
     </head>
@@ -37,7 +38,10 @@ export const Page = ({ title, head, children }: DocumentProps) => (
     </a>
     <header class="top">
       <Logo />
-      <form method="post" action="/sign-out">
+      <form method="post" action="/sign-out" class="choices">
+        <a href="/settings" class="button button-top">
+          {en.frame.settings}
+        </a>
         <button type="submit" class="button button-top">
           {en.frame.signOut}
         </button>

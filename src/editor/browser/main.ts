@@ -18,8 +18,11 @@ import { MoveKeys } from './move';
 import { Paste } from './paste';
 import { hintsWith } from './placeholders';
 import { createProofs } from './proofs';
+import { showSample } from './sample';
+import { savedInserts } from './saved';
 import { addSide } from './side';
 import { insertsWith, slashWith } from './slash';
+import { tryPanel } from './try';
 import { extensionsWith } from './views';
 
 const t = en.editor;
@@ -34,9 +37,10 @@ const undo = byId<HTMLButtonElement>('undo');
 let projectScope = start.scope;
 
 async function send(body: SaveBody): Promise<SaveResult> {
+  if (start.mode === 'sample') return { ...body, revision: body.revision + 1 };
   let response: Response;
   try {
-    response = await fetch(`/documents/${start.id}/save`, {
+    response = await fetch(`${start.address}/save`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -51,6 +55,7 @@ async function send(body: SaveBody): Promise<SaveResult> {
   return response.status === 422 || response.status === 404 ? 'refused' : 'offline';
 }
 
+const inserts = insertsWith(() => projectScope);
 const comments = createComments(start.comments, start.sentNumber);
 const proofs = createProofs(start);
 
@@ -63,7 +68,7 @@ const editor = new Editor({
     MoveKeys,
     hintsWith(comments, proofs),
     Paste,
-    slashWith(insertsWith(() => projectScope)),
+    slashWith(() => [...inserts, ...savedInserts(start)]),
   ],
   content: start.content,
   editorProps: {
@@ -100,7 +105,12 @@ function showState(next: SaveState) {
   });
 }
 
-const saver = createSaver({ from: start, send, keep: copies.keep, onState: showState });
+const saver = createSaver({
+  from: start,
+  send,
+  keep: start.mode === 'sample' ? () => {} : copies.keep,
+  onState: showState,
+});
 const changed = () => saver.changed(content(), title());
 
 editor.on('update', () => {
@@ -135,26 +145,31 @@ async function leaveTo(path: string) {
   await saver.flush();
   if (isSaved) location.assign(path);
 }
-byId('view').addEventListener('click', (event) => {
+byId(start.mode === 'template' ? 'done' : 'view').addEventListener('click', (event) => {
   event.preventDefault();
-  void leaveTo(`/documents/${start.id}/preview`);
+  if (start.mode === 'sample') showSample(start.address, title(), content());
+  else void leaveTo((event.currentTarget as HTMLAnchorElement).href);
 });
 
 // The marks of the lines follow the comments.
 const refresh = () => editor.view.dispatch(editor.state.tr);
 comments.onChange(refresh);
-const draft = draftPanel(editor, {
-  data: start,
-  proofs,
-  save: () => saver.flush(),
-  refresh() {
-    refresh();
-    side.refresh();
-  },
-});
-const side = addSide(editor, { comments, proofs, draft });
+const save = () => saver.flush();
+const draft =
+  start.mode === 'template'
+    ? tryPanel(editor, start, save)
+    : draftPanel(editor, {
+        data: start,
+        proofs,
+        save,
+        refresh() {
+          refresh();
+          side.refresh();
+        },
+      });
+const side = addSide(editor, { data: start, comments, proofs, draft });
 byId('draft').addEventListener('click', side.showDraft);
-addMissing(editor, start, comments, side, leaveTo);
+if (start.mode !== 'template') addMissing(editor, start, comments, side, leaveTo);
 addFormatBar(editor, start);
 
 /** Uses text that an earlier page could not save, or lets the person choose. */

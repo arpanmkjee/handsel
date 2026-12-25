@@ -8,7 +8,7 @@ import type { Source } from './sources';
 
 const MAX_LINES = 200;
 
-interface Input {
+export interface DraftInput {
   targets: Target[];
   sources: Source[];
   customer: string;
@@ -18,7 +18,7 @@ interface Input {
 /** Writes the empty sections. Each line is checked before anybody sees it. */
 export async function* writeDraft(
   ai: AiService,
-  { targets, sources, customer, seller }: Input,
+  { targets, sources, customer, seller }: DraftInput,
 ): AsyncGenerator<{ event: DraftEvent; proof: Proof | null }> {
   const findQuote = quoteFinder(sources);
   const prompt = draftPrompt(

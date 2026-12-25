@@ -27,12 +27,12 @@ test('writes questions with choices, and stops an incomplete one', async ({ page
   await open(page);
   await add(page, 'quest');
   await page.keyboard.type('Which languages?');
-  const missing = () => page.locator('#missing').textContent();
-  const before = await missing();
+  const missing = page.locator('#missing');
+  const before = (await missing.textContent()) ?? '';
   await page.getByLabel('Kind of answer').selectOption('many');
-  expect(await missing()).not.toBe(before);
+  await expect(missing).not.toHaveText(before);
   await page.getByLabel('One choice on each line').fill('German\nArabic');
-  await expect(page.locator('#missing')).toHaveText(before ?? '');
+  await expect(page.locator('#missing')).toHaveText(before);
   await reload(page);
   await expect(page.getByLabel('One choice on each line')).toHaveValue('German\nArabic');
 });

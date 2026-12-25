@@ -1,7 +1,10 @@
 import type { Missing } from '../documents/missing';
+import { nameOf } from '../documents/templates';
 import { en } from '../i18n/en';
 import type { Errors } from '../lib/form';
+import type { TemplateNote } from '../library/repository';
 import { MAX_NAME } from '../projects/form';
+import type { listOtherProjects } from '../projects/repository';
 import { Field } from '../ui/field';
 import { Page } from '../ui/layout';
 import type { Person, ProjectThreads } from './repository';
@@ -124,15 +127,68 @@ export const StateMark = ({ state }: { state: State }) => (
   <span class={`state state-${state}`}>{en.states[state]}</span>
 );
 
+type OtherProject = Awaited<ReturnType<typeof listOtherProjects>>[number];
+
+/** What somebody does with a document only now and then. */
+const MoreFor = ({ thread, others }: { thread: Thread; others: OtherProject[] }) => {
+  const p = en.project;
+  const address = `/documents/${thread.id}`;
+  return (
+    <details class="decline">
+      <summary aria-label={`${p.more}: ${thread.title || nameOf(thread.template)}`}>
+        {p.more}
+      </summary>
+      <div class="stack">
+        {others.length > 0 && (
+          <form method="post" action={`${address}/copy`} class="stack">
+            <Field label={p.copyTo} name="project" id={`project-${thread.id}`}>
+              {others.map(({ id, title, customer }) => (
+                <option value={id}>
+                  {title}, {customer}
+                </option>
+              ))}
+            </Field>
+            <button type="submit" class="button button-quiet">
+              {p.copy}
+            </button>
+          </form>
+        )}
+        <form method="post" action={`${address}/template`}>
+          <button type="submit" class="button button-quiet">
+            {p.asTemplate}
+          </button>
+        </form>
+        {thread.versions.length === 0 && (
+          <form method="post" action={`${address}/delete`}>
+            <button type="submit" class="button button-quiet">
+              {p.removeDocument}
+            </button>
+          </form>
+        )}
+      </div>
+    </details>
+  );
+};
+
 interface ProjectProps {
   project: ProjectThreads;
+  templates: TemplateNote[];
+  others: OtherProject[];
   links: Record<string, string>;
   today: string;
   fields?: { name: string; email: string };
   errors?: Errors<'name' | 'email'>;
 }
 
-export const ProjectPage = ({ project, links, today, fields, errors = {} }: ProjectProps) => {
+export const ProjectPage = ({
+  project,
+  templates,
+  others,
+  links,
+  today,
+  fields,
+  errors = {},
+}: ProjectProps) => {
   const p = en.project;
   return (
     <Page title={project.title} head={<Script />}>
@@ -150,20 +206,34 @@ export const ProjectPage = ({ project, links, today, fields, errors = {} }: Proj
             return (
               <li>
                 <a href={`/documents/${thread.id}`}>
-                  <strong>{thread.title || en.projects.templates[thread.template]}</strong>
+                  <strong>{thread.title || nameOf(thread.template)}</strong>
                 </a>
                 <span class="soft">
-                  {en.projects.templates[thread.template]}
+                  {nameOf(thread.template)}
                   {newest && `, ${p.version(newest.number)}`}
                 </span>
                 <StateMark state={stateOf(thread, today)} />
                 {newest && !thread.agreement && !isSent(thread) && (
                   <span class="rows-note">{hasOldScope(thread) ? p.oldScope : p.unsent}</span>
                 )}
+                <MoreFor thread={thread} others={others} />
               </li>
             );
           })}
         </ul>
+        <details>
+          <summary>{p.addDocument}</summary>
+          <form method="post" action={`/projects/${project.id}/documents`} class="stack">
+            <Field label={p.template} name="template">
+              {templates.map(({ key, name }) => (
+                <option value={key}>{name || en.library.noName}</option>
+              ))}
+            </Field>
+            <button type="submit" class="button">
+              {p.addDocument}
+            </button>
+          </form>
+        </details>
       </section>
       <section class="card stack">
         <h2>{p.people}</h2>

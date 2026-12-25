@@ -1,6 +1,8 @@
+import { copyOf } from '../documents/copy';
+import { documentStatements } from '../documents/create';
 import { EMPTY_SCOPE } from '../documents/scope';
-import { contentOf, TEMPLATES, type Template } from '../documents/templates';
 import { nowInSeconds } from '../lib/time';
+import { type Start, startOf } from '../library/repository';
 import { type State, stateFrom } from '../sending/state';
 
 export interface NewProject {
@@ -17,38 +19,47 @@ export interface Project {
   documents: { id: string; title: string; template: string; state: State }[];
 }
 
-/** A project starts with one document, the proposal. */
+/** The first document has the title of the project. The others keep the names of their templates. */
 export async function createProject(
   db: D1Database,
   { customer, title, currency, person }: NewProject,
+  starts: Start[] = [startOf('proposal', '', currency)],
 ): Promise<{ projectId: string; documentId: string }> {
   const projectId = crypto.randomUUID();
-  const documentId = crypto.randomUUID();
-  const now = nowInSeconds();
+  const documents = starts.map((start, index) =>
+    documentStatements(db, {
+      projectId,
+      template: start.key,
+      action: start.action,
+      title: index === 0 ? title : start.name,
+      content: copyOf(start.content, start.currency === currency),
+    }),
+  );
   await db.batch([
     db
       .prepare(
         `INSERT INTO projects (id, customer, title, currency, scope, created_at)
          VALUES (?, ?, ?, ?, ?, ?)`,
       )
-      .bind(projectId, customer, title, currency, JSON.stringify(EMPTY_SCOPE), now),
+      .bind(projectId, customer, title, currency, JSON.stringify(EMPTY_SCOPE), nowInSeconds()),
     db
       .prepare('INSERT INTO people (id, project_id, name, email) VALUES (?, ?, ?, ?)')
       .bind(crypto.randomUUID(), projectId, person.name, person.email),
-    db
-      .prepare(
-        `INSERT INTO documents (id, project_id, template, title, draft, updated_at)
-         VALUES (?, ?, 'proposal', ?, ?, ?)`,
-      )
-      .bind(
-        documentId,
-        projectId,
-        title,
-        JSON.stringify(contentOf(TEMPLATES.proposal as Template)),
-        now,
-      ),
+    ...documents.flatMap(({ statements }) => statements),
   ]);
-  return { projectId, documentId };
+  return { projectId, documentId: documents[0]?.id ?? '' };
+}
+
+/** Where a document can be copied to. */
+export async function listOtherProjects(db: D1Database, id: string) {
+  const { results } = await db
+    .prepare(
+      `SELECT id, title, customer FROM projects WHERE id <> ?
+       ORDER BY created_at DESC, rowid DESC LIMIT 200`,
+    )
+    .bind(id)
+    .all<Pick<Project, 'id' | 'title' | 'customer'>>();
+  return results;
 }
 
 interface DocumentRow {

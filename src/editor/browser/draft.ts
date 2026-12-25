@@ -4,6 +4,7 @@ import type { DraftEvent, SourceNote } from '../../ai/events';
 import type { EditorData } from '../../documents/document';
 import { en } from '../../i18n/en';
 import { dateIn, formatDate } from '../../lib/days';
+import { SAMPLE_CALL } from '../../sample/call';
 import type { DocJson } from '../schema';
 import { announce, button, make } from './dom';
 import { findLine } from './lines';
@@ -64,7 +65,9 @@ export function insertLine(editor: Editor, headingId: string, json: DocJson): bo
   return true;
 }
 
-async function* eventsIn(body: ReadableStream<Uint8Array<ArrayBuffer>>): AsyncIterable<DraftEvent> {
+export async function* eventsIn(
+  body: ReadableStream<Uint8Array<ArrayBuffer>>,
+): AsyncIterable<DraftEvent> {
   const reader = body.pipeThrough(new TextDecoderStream()).getReader();
   let rest = '';
   for (;;) {
@@ -87,6 +90,7 @@ interface Options {
 
 /** The place where a call becomes a draft. It is beside the page when no line is selected. */
 export function draftPanel(editor: Editor, { data, proofs, save, refresh }: Options) {
+  const isSample = data.mode === 'sample';
   let sources: SourceNote[] = data.sources;
   const input = make('textarea', {
     className: 'input',
@@ -94,6 +98,7 @@ export function draftPanel(editor: Editor, { data, proofs, save, refresh }: Opti
     maxLength: 300_000,
     disabled: data.ai === null,
   });
+  if (isSample) input.value = SAMPLE_CALL;
   const status = make('p', { role: 'status', className: 'soft' });
   const error = make('p', { className: 'error', role: 'alert' });
   const list = make('ul', { className: 'rows' });
@@ -148,7 +153,7 @@ export function draftPanel(editor: Editor, { data, proofs, save, refresh }: Opti
     }
     busy(true);
     await save();
-    const response = await post(`/documents/${data.id}/draft`, { text });
+    const response = await post(`${data.address}/draft`, { text });
     if (!response?.ok || !response.body) {
       const reason = (await response?.json().catch(() => null))?.error;
       busy(false);
@@ -183,6 +188,7 @@ export function draftPanel(editor: Editor, { data, proofs, save, refresh }: Opti
 
   /** The text is a saved source now, so the field is free for another call. */
   async function reload() {
+    if (isSample) return;
     try {
       const answer = await fetch(`/projects/${data.projectId}/sources`);
       if (!answer.ok) return;
@@ -216,7 +222,10 @@ export function draftPanel(editor: Editor, { data, proofs, save, refresh }: Opti
       { className: 'field' },
       make('label', {}, make('span', { textContent: t.text }), input),
     ),
-    make('p', { className: 'soft', textContent: `${t.goesTo(data.ai)} ${t.stays}` }),
+    make('p', {
+      className: 'soft',
+      textContent: isSample ? en.sample.ai : `${t.goesTo(data.ai)} ${t.stays}`,
+    }),
     start,
     status,
     error,

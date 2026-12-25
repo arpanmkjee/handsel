@@ -134,6 +134,46 @@ button {
   color: var(--soft);
 }
 
+.choice-list {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.choice-list legend {
+  padding: 0;
+  font-weight: 600;
+}
+.logo-now,
+.hero-logo {
+  max-width: 220px;
+  max-height: 72px;
+  padding: 8px;
+  background: #fff;
+  border-radius: var(--radius);
+}
+.logo-now {
+  justify-self: start;
+  border: 1px solid var(--edge);
+}
+.hero-logo {
+  display: block;
+  margin-bottom: 20px;
+}
+.needle-eye {
+  fill: var(--green);
+}
+.tried {
+  white-space: pre-line;
+}
+input[type="color"].input {
+  min-height: 48px;
+  padding: 6px;
+}
+
+.rows > li > .decline[open] {
+  flex-basis: 100%;
+}
+
 /* Frame */
 .top {
   display: flex;
@@ -270,6 +310,11 @@ button {
   min-height: 100vh;
   padding: clamp(32px, 9vh, 96px) 16px 48px;
   background: var(--green);
+}
+.sign-in > p a {
+  display: inline-block;
+  padding: 12px;
+  color: var(--on-green);
 }
 .sign-in .logo {
   color: var(--on-green);
@@ -622,6 +667,10 @@ button {
   margin: 0;
   padding: 6px;
   list-style: none;
+}
+.insert-list {
+  max-height: 60vh;
+  overflow-y: auto;
 }
 .insert-list li {
   display: flex;

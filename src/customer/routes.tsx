@@ -9,6 +9,7 @@ import { dateIn } from '../lib/days';
 import { tellFreelancer } from '../lib/email';
 import { fieldsFrom, readForm } from '../lib/form';
 import { isRightToken, personIdIn } from '../lib/personal-link';
+import { readSettings } from '../library/settings';
 import { MAX_NAME } from '../projects/form';
 import { answersAsText, openChoice, readAnswers } from '../sending/answers';
 import { linesIn, textOf } from '../sending/compare';
@@ -56,13 +57,15 @@ async function readVisit(c: Context<AppEnv>): Promise<Visit | null> {
 const wrongLink = (c: Context) =>
   render(c, <MessagePage title={words.wrongLink} text={words.wrongLinkText} link={false} />, 404);
 
-const page = (c: Context<AppEnv>, visit: Visit, error?: CustomerPageProps['error']) =>
-  render(
+async function page(c: Context<AppEnv>, visit: Visit, error?: CustomerPageProps['error']) {
+  const { name, hasLogo } = await readSettings(c.env);
+  return render(
     c,
     <CustomerPage
       project={visit.project}
       address={visit.address}
-      seller={c.env.FREELANCER_NAME}
+      seller={name}
+      hasLogo={hasLogo}
       timeZone={c.env.TIME_ZONE}
       words={words}
       showsChangesOf={c.req.query('changes')}
@@ -70,6 +73,7 @@ const page = (c: Context<AppEnv>, visit: Visit, error?: CustomerPageProps['error
     />,
     error ? 422 : 200,
   );
+}
 
 /** The newest version of a document of this project, or null. */
 function findNewest(project: ProjectThreads, versionId: string) {

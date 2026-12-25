@@ -15,6 +15,9 @@
 - Paste from Word and Google Docs without their colors and fonts. The tests use made-up examples. Copies from the real programs are still to be tested.
 - Paste the text of a call, and the AI writes a first draft into the empty sections. Each line shows the words of the call that it comes from. A line without a true source says "Check this". The AI never writes a price, a date or an effort. This is optional.
 - Ask questions, offer options to choose from, and share a checklist. The customer answers on the same page.
+- Start from five templates, or write your own with an instruction for the AI in each section. Keep good parts and use them again with `/`.
+- Show your customers your own name, logo and color.
+- Try a sample project without a key. It saves nothing.
 - See what is missing before you can send.
 - Send a version. Each person gets their own link, and you send it from your own mailbox. The text of a sent version never changes.
 - The customer opens one page without an account. They comment on a line, see what changed, and agree with their name. This page works without scripts.

@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { en } from '../i18n/en';
-import { checkEmail, checkText, type Parsed, readFields, result } from '../lib/form';
+import { checkEmail, checkText, fieldsFrom, type Parsed, readForm, result } from '../lib/form';
 import { CURRENCIES } from '../lib/money';
 import type { NewProject } from './repository';
 
@@ -16,10 +16,20 @@ export const EMPTY: ProjectFields = {
 };
 export const MAX_NAME = 120;
 
-export async function readProject(
-  c: Context,
-): Promise<{ fields: ProjectFields; parsed: Parsed<NewProject, keyof ProjectFields> }> {
-  const fields = await readFields(c, FIELDS);
+const MAX_TEMPLATES = 20;
+
+/** The names of our templates and ids of others. */
+export const readTemplates = (form: FormData): string[] => [
+  ...new Set(form.getAll('template').map(String).slice(0, MAX_TEMPLATES)),
+];
+
+export async function readProject(c: Context): Promise<{
+  fields: ProjectFields;
+  parsed: Parsed<NewProject, keyof ProjectFields>;
+  templates: string[];
+}> {
+  const form = await readForm(c);
+  const fields = fieldsFrom(form, FIELDS);
   const { customer, title, currency, name, email } = fields;
   const parsed = result<NewProject, keyof ProjectFields>(
     { customer, title, currency, person: { name, email } },
@@ -33,5 +43,5 @@ export async function readProject(
       email: checkEmail(email),
     },
   );
-  return { fields, parsed };
+  return { fields, parsed, templates: readTemplates(form) };
 }

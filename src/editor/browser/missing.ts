@@ -5,6 +5,7 @@ import { en } from '../../i18n/en';
 import type { DocJson } from '../schema';
 import type { Comments } from './comments';
 import { byId } from './dom';
+import { whenIdle } from './idle';
 import { findLine, selectedIds } from './lines';
 
 const FIELD = { price: '.item-price', date: 'input[type="date"]', choices: '.item-choices' };
@@ -12,7 +13,7 @@ const FIELD = { price: '.item-price', date: 'input[type="date"]', choices: '.ite
 /** The main button. It goes to each missing thing, and then it sends. */
 export function addMissing(
   editor: Editor,
-  { id, action, sentNumber, isSent }: EditorData,
+  { mode, address, action, sentNumber, isSent }: EditorData,
   comments: Comments,
   side: { goTo(lineId: string): void },
   leaveTo: (path: string) => void,
@@ -81,24 +82,34 @@ export function addMissing(
     }
     control.textContent = missing.length
       ? en.editor.missing(missing.length)
-      : isUnchanged
-        ? en.editor.share(sentNumber)
-        : en.editor.send(sentNumber + 1);
+      : mode === 'sample'
+        ? en.editor.view
+        : isUnchanged
+          ? en.editor.share(sentNumber)
+          : en.editor.send(sentNumber + 1);
   };
   control.addEventListener('click', () => {
+    show();
     if (missing.length) step(1);
-    else leaveTo(`/documents/${id}/${isUnchanged ? 'share' : 'send'}`);
+    else if (mode === 'sample') byId('view').click();
+    else leaveTo(`${address}/${isUnchanged ? 'share' : 'send'}`);
   });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'F8') return;
     event.preventDefault();
+    show();
     step(event.shiftKey ? -1 : 1);
   });
   const changed = () => {
     isUnchanged = false;
     show();
   };
-  editor.on('update', changed);
+  // Reading the complete document takes time, so the letters come first.
+  const showSoon = whenIdle(show);
+  editor.on('update', () => {
+    isUnchanged = false;
+    showSoon();
+  });
   byId('title').addEventListener('input', changed);
   comments.onChange(show);
   show();

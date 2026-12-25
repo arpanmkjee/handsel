@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { CustomerPage } from '../customer/page';
 import { missingIn } from '../documents/missing';
 import { openDocument } from '../documents/repository';
+import { nameOf } from '../documents/templates';
 import { toDocx } from '../downloads/docx';
 import type { AppEnv } from '../env';
 import { customerWords } from '../i18n/customer';
@@ -13,7 +14,10 @@ import { checkEmail, checkText, readFields } from '../lib/form';
 import { ID } from '../lib/id';
 import { linkToken } from '../lib/personal-link';
 import { nowInSeconds } from '../lib/time';
+import { listTemplates } from '../library/repository';
+import { readSettings } from '../library/settings';
 import { MAX_NAME } from '../projects/form';
+import { listOtherProjects } from '../projects/repository';
 import { render } from '../ui/render';
 import { bodyOf } from './body';
 import {
@@ -89,8 +93,9 @@ sendingRoutes.post(`${DOCUMENT}/send`, async (c) => {
     document.scopeRevision === Number(fields.scopeRevision);
   const isComplete = missingIn(document.content, document.action).length === 0;
   if (!isSame || !isComplete) return sendPage(c, id, en.send.changed, expiresOn);
-  const title = document.title || (en.projects.templates[document.template] ?? '');
-  const body = bodyOf({ ...document, title }, c.env.FREELANCER_NAME, expiresOn || null);
+  const title = document.title || nameOf(document.template);
+  const { name } = await readSettings(c.env);
+  const body = bodyOf({ ...document, title }, name, expiresOn || null);
   if (!(await sendVersion(c.env.DB, document, body))) {
     return sendPage(c, id, en.send.changed, expiresOn);
   }
@@ -132,30 +137,30 @@ sendingRoutes.post(`${DOCUMENT}/withdraw`, async (c) => {
 
 /** The agreed version, or else the draft as if it were sent now. */
 async function readPreview(c: Context<AppEnv>, id: string) {
-  const both = await readBoth(c, id);
+  const [both, settings] = await Promise.all([readBoth(c, id), readSettings(c.env)]);
   if (!both) return null;
   const { document, thread, project } = both;
   const agreed = thread.versions.find(({ number }) => number === thread.agreement?.versionNumber);
-  if (agreed) return { project, thread, version: agreed };
-  const title = document.title || (en.projects.templates[document.template] ?? '');
+  if (agreed) return { project, thread, version: agreed, settings };
+  const title = document.title || nameOf(document.template);
   const version: Version = {
     id: '',
     number: (thread.versions[0]?.number ?? 0) + 1,
-    body: bodyOf({ ...document, title }, c.env.FREELANCER_NAME, null),
+    body: bodyOf({ ...document, title }, settings.name, null),
     hash: '',
     revision: document.revision,
     scopeRevision: document.scopeRevision,
     sentAt: nowInSeconds(),
     closed: null,
   };
-  return { project, thread, version };
+  return { project, thread, version, settings };
 }
 
 sendingRoutes.get(`${DOCUMENT}/preview`, async (c) => {
   const id = c.req.param('id');
   const preview = await readPreview(c, id);
   if (!preview) return c.notFound();
-  const { project, thread, version } = preview;
+  const { project, thread, version, settings } = preview;
   const t = en.preview;
   const shown: ProjectThreads = {
     ...project,
@@ -166,7 +171,8 @@ sendingRoutes.get(`${DOCUMENT}/preview`, async (c) => {
     c,
     <CustomerPage
       project={shown}
-      seller={c.env.FREELANCER_NAME}
+      seller={settings.name}
+      hasLogo={settings.hasLogo}
       words={customerWords('en')}
       timeZone={c.env.TIME_ZONE}
       address={null}
@@ -224,7 +230,11 @@ async function projectPage(
   id: string,
   form?: Pick<Parameters<typeof ProjectPage>[0], 'fields' | 'errors'>,
 ) {
-  const project = await readThreads(c.env.DB, id);
+  const [project, templates, others] = await Promise.all([
+    readThreads(c.env.DB, id),
+    listTemplates(c.env.DB),
+    listOtherProjects(c.env.DB, id),
+  ]);
   if (!project) return c.notFound();
   const links = await Promise.all(
     project.people.map(async (person) => [person.id, await linkOf(c, person)] as const),
@@ -235,6 +245,8 @@ async function projectPage(
       project={project}
       links={Object.fromEntries(links)}
       today={dateIn(c.env.TIME_ZONE)}
+      templates={templates}
+      others={others}
       {...form}
     />,
     form ? 422 : 200,

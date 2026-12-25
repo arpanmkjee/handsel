@@ -1,9 +1,7 @@
 import type { Editor } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
 import type { NodeView, ViewMutationRecord } from '@tiptap/pm/view';
-import { totalOf } from '../../documents/scope';
 import { en } from '../../i18n/en';
-import type { DocJson } from '../schema';
 import { button, check, make } from './dom';
 import type { ViewProps } from './entry-view';
 import { insertItem } from './keys';
@@ -77,6 +75,11 @@ export class ScopeView extends PartView {
 
   protected show() {
     this.effort.input.checked = this.node.attrs.showsEffort;
-    this.total.textContent = this.format(totalOf(this.node.toJSON() as DocJson));
+    let sum = 0;
+    this.node.forEach(({ attrs }) => {
+      sum += attrs.price ?? 0;
+    });
+    const total = this.format(sum);
+    if (this.total.textContent !== total) this.total.textContent = total;
   }
 }

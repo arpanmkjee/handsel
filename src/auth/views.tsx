@@ -23,6 +23,9 @@ export const SignInPage = ({ error }: { error?: string }) => (
           {en.signIn.submit}
         </button>
       </form>
+      <p>
+        <a href="/sample">{en.sample.open}</a>
+      </p>
     </main>
   </Document>
 );

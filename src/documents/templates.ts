@@ -17,9 +17,11 @@ interface Section {
   part?: 'scope' | 'questions' | 'options' | 'checklist';
 }
 
-const section = ({ title, instruction = '', part }: Section): DocJson[] => [
+const section = ({ title, instruction = '', part }: Section, terms: string): DocJson[] => [
   line('heading', title, { level: 2, instruction }),
-  part ? (part === 'options' ? line(part) : { type: part }) : line('paragraph'),
+  ...(part
+    ? [part === 'options' ? line(part) : { type: part }]
+    : (title === t.terms.title ? terms : '').split(/\n+/).map((text) => line('paragraph', text))),
 ];
 
 export interface Template {
@@ -51,7 +53,14 @@ export const TEMPLATES: Record<string, Template> = {
   },
 };
 
-export const contentOf = ({ sections }: Template): DocJson => ({
+/** The usual terms of the freelancer go into the section for them. */
+export const contentOf = ({ sections }: Template, terms = ''): DocJson => ({
   type: 'doc',
-  content: sections.flatMap(section),
+  content: sections.flatMap((one) => section(one, terms)),
 });
+
+export const isOurs = (key: string) => Object.hasOwn(TEMPLATES, key);
+
+/** Documents keep the name of a template that the freelancer made, and not its id. */
+export const nameOf = (template: string): string =>
+  (isOurs(template) && en.projects.templates[template]) || template;

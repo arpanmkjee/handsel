@@ -12,6 +12,8 @@ interface FieldProps {
   readonly?: boolean;
   id?: string;
   autocomplete?: string;
+  /** The kinds of files, for a file field. */
+  accept?: string;
   /** Options, for a select field. */
   children?: Child;
 }
