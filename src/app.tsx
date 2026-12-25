@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import { csrf } from 'hono/csrf';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { requireFreelancer } from './auth/middleware';
 import { authRoutes } from './auth/routes';
+import { documentRoutes } from './documents/routes';
 import type { AppEnv } from './env';
 import { en } from './i18n/en';
 import { isLocal, secretProblems } from './lib/settings';
@@ -46,7 +46,12 @@ app.use(async (c, next) => {
   const { closed, closedText } = en.messages;
   return render(c, <MessagePage title={closed} text={closedText} link={false} />, 503);
 });
-app.use(csrf());
+// Browsers add the Origin to each POST. Other sites cannot send forms or JSON here.
+app.use(async (c, next) => {
+  const isRead = c.req.method === 'GET' || c.req.method === 'HEAD';
+  if (isRead || c.req.header('Origin') === new URL(c.req.url).origin) return next();
+  return c.text('Forbidden', 403);
+});
 app.use(bodyLimit({ maxSize: 512 * 1024 }));
 
 app.notFound((c) =>
@@ -64,3 +69,4 @@ app.onError((error, c) => {
 app.route('/', authRoutes);
 app.use(requireFreelancer);
 app.route('/', projectRoutes);
+app.route('/', documentRoutes);

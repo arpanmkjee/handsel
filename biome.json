@@ -15,7 +15,7 @@
     }
   },
   "files": {
-    "includes": ["**", "!**/*.md"]
+    "includes": ["**", "!**/*.md", "!public/favicon.svg"]
   },
   "linter": {
     "rules": {
