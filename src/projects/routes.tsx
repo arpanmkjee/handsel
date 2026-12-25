@@ -41,10 +41,10 @@ projectRoutes.post('/projects', async (c) => {
       422,
     );
   }
-  const { currency } = parsed.value;
+  const { currency, language = 'en' } = parsed.value;
   const { terms } = await readSettings(c.env);
   const found = await Promise.all(
-    chosen.map((key) => findTemplate(c.env.DB, key, { terms, currency })),
+    chosen.map((key) => findTemplate(c.env.DB, key, { terms, currency, language })),
   );
   // Another tab can delete a template in the meantime.
   const starts = found.filter((start) => start !== null);

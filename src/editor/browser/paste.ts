@@ -55,12 +55,14 @@ function rebuildWordLists(body: HTMLElement) {
 
 /**
  * Prepares HTML from other programs. The schema of the editor then drops
- * everything that a document cannot have, such as colors, images and scripts.
+ * everything that a document cannot have, such as colors, pictures from other sites and scripts.
  */
 export function cleanPaste(html: string): string {
   // A document from DOMParser does not run scripts and does not load images.
   const { body } = new DOMParser().parseFromString(html, 'text/html');
-  for (const element of body.querySelectorAll('script, style, img, title, meta, link')) {
+  for (const element of body.querySelectorAll(
+    'script, style, img:not([data-image]), title, meta, link',
+  )) {
     element.remove();
   }
   // Google Docs puts everything in a <b> that is not bold, and shows bold text with a style.

@@ -1,15 +1,17 @@
 import type { Child } from 'hono/jsx';
+import { directionOf, type Language } from '../i18n/customer';
 import { en } from '../i18n/en';
 
 interface DocumentProps {
   title: string;
+  language?: Language;
   /** Scripts of the page. */
   head?: Child;
   children: Child;
 }
 
-export const Document = ({ title, head, children }: DocumentProps) => (
-  <html lang="en">
+export const Document = ({ title, language = 'en', head, children }: DocumentProps) => (
+  <html lang={language} dir={directionOf(language)}>
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -54,6 +56,7 @@ export const Page = ({ title, head, children }: DocumentProps) => (
 );
 
 interface MessageProps {
+  language?: Language;
   title: string;
   text: string;
   /** False shows no link. */
@@ -62,8 +65,8 @@ interface MessageProps {
 
 const TO_PROJECTS = { href: '/projects', text: en.frame.toProjects };
 
-export const MessagePage = ({ title, text, link = TO_PROJECTS }: MessageProps) => (
-  <Document title={title}>
+export const MessagePage = ({ title, text, link = TO_PROJECTS, language }: MessageProps) => (
+  <Document title={title} language={language}>
     <main class="wrap page">
       <h1>{title}</h1>
       <p>{text}</p>

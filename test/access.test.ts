@@ -12,11 +12,12 @@ const routes = all.filter(({ path }) => !isPublic(path));
 it('has only these pages without a sign-in', () => {
   const open = all.filter(({ path }) => isPublic(path));
   expect(
-    open.map(({ method, path }) => `${method} ${path.replace(/\{.*?\}+/, '')}`).sort(),
+    open.map(({ method, path }) => `${method} ${path.replace(/\{.*?\}+/g, '')}`).sort(),
   ).toEqual([
     'GET /brand.css',
     'GET /logo',
     'GET /p/:token',
+    'GET /p/:token/images/:file',
     'GET /sample',
     'GET /sign-in',
     'POST /p/:token/agree',

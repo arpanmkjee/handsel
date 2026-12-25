@@ -7,6 +7,8 @@
   "d1_databases": [{ "binding": "DB", "database_name": "handsel", "migrations_dir": "migrations" }],
   // Every hour: deletes old sessions and sign-in attempts.
   "triggers": { "crons": ["23 * * * *"] },
+  // Remove the "//" from the next line to use the free AI of Cloudflare. See the README.
+  // "ai": { "binding": "AI" },
   "vars": {
     "FREELANCER_NAME": "Your name",
     "TIME_ZONE": "UTC"

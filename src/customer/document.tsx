@@ -1,7 +1,14 @@
 import type { Child } from 'hono/jsx';
 import { choicesIn } from '../documents/missing';
 import { totalOf } from '../documents/scope';
-import type { DocJson, ItemAttrs, OptionAttrs, QuestionAttrs, TaskAttrs } from '../editor/schema';
+import type {
+  DocJson,
+  ImageAttrs,
+  ItemAttrs,
+  OptionAttrs,
+  QuestionAttrs,
+  TaskAttrs,
+} from '../editor/schema';
 import type { CustomerWords } from '../i18n/customer';
 import { formatDate } from '../lib/days';
 import { formatPrice } from '../lib/money';
@@ -20,6 +27,8 @@ interface DocumentProps {
   /** Shows the words of the earlier version too. */
   showsOld?: boolean;
   seller: string;
+  /** Where the pictures are, such as "/images". */
+  images: string;
   answers: Answers;
   /** The id of the form for answers. Null shows them only. */
   form: string | null;
@@ -64,7 +73,7 @@ export function itemFacts(item: DocJson, currency: string, words: CustomerWords)
 
 export const DocumentText = (props: DocumentProps) => {
   const { content, currency, words, prefix, changes, showsOld, below } = props;
-  const { seller, answers, form } = props;
+  const { seller, answers, form, images } = props;
 
   const Tag = ({ line }: { line: DocJson }) => {
     const change = changes?.lines.get(line.attrs?.id);
@@ -250,6 +259,17 @@ export const DocumentText = (props: DocumentProps) => {
             {below?.(part)}
           </div>
         ) : null;
+      }
+      case 'image': {
+        const { file, alt, width, height } = part.attrs as ImageAttrs;
+        return (
+          <div {...lineProps(part)}>
+            <img src={`${images}/${file}`} alt={alt} width={width} height={height} />
+            <Tag line={part} />
+            <Before line={part} />
+            {below?.(part)}
+          </div>
+        );
       }
       default:
         return null;

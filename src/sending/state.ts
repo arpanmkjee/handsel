@@ -46,6 +46,8 @@ export interface Agreement {
   versionNumber: number;
   name: string;
   email: string;
+  /** What showed that it was this person: the personal link, or also a code from an email. */
+  proof: 'link' | 'code';
   agreedAt: number;
   hash: string;
   /** The answers at that moment. */

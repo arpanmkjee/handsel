@@ -15,7 +15,8 @@ const PARTS: readonly string[] = ['scope', 'questions', 'options', 'checklist'];
 
 const textIn = (part: DocJson): string =>
   part.text ?? (part.content ?? []).map((child) => textIn(child as DocJson)).join('');
-const isBlank = (part: DocJson) => part.type !== 'video' && textIn(part).trim() === '';
+const isBlank = (part: DocJson) =>
+  part.type !== 'video' && part.type !== 'image' && textIn(part).trim() === '';
 
 /**
  * Finds what the AI can write. A section is a heading and everything until the

@@ -8,6 +8,7 @@ beforeEach(async () => {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM projects'),
     env.DB.prepare('DELETE FROM library'),
+    env.DB.prepare('DELETE FROM images'),
     env.DB.prepare('DELETE FROM settings'),
     env.DB.prepare('DELETE FROM sessions'),
     env.DB.prepare('DELETE FROM sign_in_attempts'),

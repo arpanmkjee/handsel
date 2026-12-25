@@ -1,5 +1,6 @@
 import type { SourceNote } from '../ai/events';
 import type { DocJson } from '../editor/schema';
+import type { Language } from '../i18n/customer';
 import type { SavedPart } from '../library/parts';
 import type { Comment, State } from '../sending/state';
 import type { Action } from './actions';
@@ -19,6 +20,8 @@ export interface OpenDocument extends Revisions {
   title: string;
   customer: string;
   currency: string;
+  /** The language of the customer. */
+  language: Language;
   content: DocJson;
   /** The scope of the project, also when this document does not show it. */
   scope: DocJson;

@@ -3,7 +3,7 @@ import type { Node as TextNode } from '@tiptap/pm/model';
 import type { EditorData } from '../../documents/document';
 import { en } from '../../i18n/en';
 import { isDate } from '../../lib/dates';
-import { isSafeLink, MAX_INSTRUCTION } from '../schema';
+import { isSafeLink, MAX_ALT, MAX_INSTRUCTION } from '../schema';
 import type { Comments } from './comments';
 import { button, byId, check, make } from './dom';
 import { confirmLine } from './draft';
@@ -13,6 +13,7 @@ import {
   type LineAttrs,
   selectedIds,
   selectedItem,
+  selectedNode,
   setItem,
   valueWriter,
 } from './lines';
@@ -36,6 +37,7 @@ interface ValueField {
 const VALUES: ValueField[] = [
   { type: 'scopeItem', name: 'effort', label: t.effort, max: 200 },
   { type: 'scopeItem', name: 'assumptions', label: t.assumptions, rows: 3, max: 2000 },
+  { type: 'image', name: 'alt', label: en.editor.image.alt, rows: 2, max: MAX_ALT },
   { type: 'option', name: 'effort', label: en.editor.options.effort, max: 200 },
   { type: 'option', name: 'account', label: en.editor.options.account, max: 200 },
   { type: 'option', name: 'limits', label: en.editor.options.limits, rows: 3, max: 2000 },
@@ -129,10 +131,12 @@ export function addSide(editor: Editor, { data, comments, proofs, draft }: Parts
     button(t.up, 'button button-quiet', move(-1)),
     button(t.down, 'button button-quiet', move(1)),
     button(t.remove, 'button button-quiet', () => {
-      const item = selectedItem(editor.state);
-      const { $from } = editor.state.selection;
-      const from = item?.position ?? $from.before(1);
-      const size = item?.node.nodeSize ?? $from.node(1).nodeSize;
+      const { state } = editor;
+      const { $from } = state.selection;
+      const line = selectedItem(state) ??
+        selectedNode(state) ?? { node: $from.node(1), position: $from.before(1) };
+      const { position: from } = line;
+      const size = line.node.nodeSize;
       editor
         .chain()
         .deleteRange({ from, to: from + size })
@@ -265,8 +269,10 @@ export function addSide(editor: Editor, { data, comments, proofs, draft }: Parts
     show();
   };
   const show = () => {
-    const item = selectedItem(editor.state);
-    const hasLine = hasStarted && editor.state.selection.$from.depth > 0;
+    const single = selectedNode(editor.state);
+    const image = single?.node.type.name === 'image' ? single : null;
+    const item = selectedItem(editor.state) ?? image;
+    const hasLine = hasStarted && (single !== null || editor.state.selection.$from.depth > 0);
     hint.hidden = hasLine;
     panel.hidden = !hasLine;
     itemPart.hidden = !item;
@@ -288,12 +294,14 @@ export function addSide(editor: Editor, { data, comments, proofs, draft }: Parts
     }
     const attrs = item.node.attrs as LineAttrs;
     itemId = attrs.id;
-    heading.textContent = item.node.child(0).textContent || t.newLine[type] || t.newItem;
+    heading.textContent =
+      (image ? '' : item.node.child(0).textContent) || t.newLine[type] || t.newItem;
     scopeChecks.hidden = type !== 'scopeItem';
     included.input.checked = attrs.isIncluded;
     undated.input.checked = attrs.isUndated;
-    whoSees.hidden = type !== 'scopeItem';
-    whoSees.textContent = findScope(editor.state)?.node.attrs.showsEffort ? t.open : t.private;
+    whoSees.hidden = type !== 'scopeItem' && !image;
+    const isOpen = findScope(editor.state)?.node.attrs.showsEffort;
+    whoSees.textContent = image ? en.editor.image.altText : isOpen ? t.open : t.private;
     for (const value of values) {
       value.field.hidden = value.type !== type;
       if (value.type === type) value.show(attrs);

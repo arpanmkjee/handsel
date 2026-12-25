@@ -13,6 +13,7 @@ export const LINES = [
   'option',
   'task',
   'video',
+  'image',
 ];
 
 export const isLineId = (id: unknown): id is string =>

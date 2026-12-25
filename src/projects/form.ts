@@ -1,16 +1,18 @@
 import type { Context } from 'hono';
+import { isLanguage } from '../i18n/customer';
 import { en } from '../i18n/en';
 import { checkEmail, checkText, fieldsFrom, type Parsed, readForm, result } from '../lib/form';
 import { CURRENCIES } from '../lib/money';
 import type { NewProject } from './repository';
 
-const FIELDS = ['customer', 'title', 'currency', 'name', 'email'] as const;
+const FIELDS = ['customer', 'title', 'currency', 'language', 'name', 'email'] as const;
 export type ProjectFields = Record<(typeof FIELDS)[number], string>;
 
 export const EMPTY: ProjectFields = {
   customer: '',
   title: '',
   currency: 'EUR',
+  language: 'en',
   name: '',
   email: '',
 };
@@ -31,8 +33,9 @@ export async function readProject(c: Context): Promise<{
   const form = await readForm(c);
   const fields = fieldsFrom(form, FIELDS);
   const { customer, title, currency, name, email } = fields;
+  const language = isLanguage(fields.language) ? fields.language : 'en';
   const parsed = result<NewProject, keyof ProjectFields>(
-    { customer, title, currency, person: { name, email } },
+    { customer, title, currency, language, person: { name, email } },
     {
       customer: checkText(customer, en.projects.customerField, MAX_NAME),
       title: checkText(title, en.projects.titleField, MAX_NAME),

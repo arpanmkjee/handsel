@@ -6,10 +6,12 @@ import { openDocument } from '../documents/repository';
 import { nameOf } from '../documents/templates';
 import { toDocx } from '../downloads/docx';
 import type { AppEnv } from '../env';
-import { customerWords } from '../i18n/customer';
+import { customerWords, isLanguage } from '../i18n/customer';
 import { en } from '../i18n/en';
+import { readPictures } from '../images/repository';
 import { isDate } from '../lib/dates';
 import { addDays, dateIn, formatDate } from '../lib/days';
+import { canSendEmail } from '../lib/email';
 import { checkEmail, checkText, readFields } from '../lib/form';
 import { ID } from '../lib/id';
 import { linkToken } from '../lib/personal-link';
@@ -107,7 +109,8 @@ sendingRoutes.get(`${DOCUMENT}/share`, async (c) => {
   const newest = found?.thread.versions[0];
   if (!found || !newest) return c.notFound();
   const { title, action, expiresOn, seller } = newest.body;
-  const t = en.send;
+  const { language } = found.project;
+  const { letter: t, locale } = customerWords(language);
   const letters = await Promise.all(
     found.project.people.map(async (person) => ({
       person,
@@ -115,7 +118,7 @@ sendingRoutes.get(`${DOCUMENT}/share`, async (c) => {
         t.greeting(person.name),
         '',
         `${t.here(title, newest.number)} ${t.message[action]}`,
-        ...(expiresOn ? [t.until(formatDate(expiresOn, 'en'))] : []),
+        ...(expiresOn ? [t.until(formatDate(expiresOn, locale))] : []),
         '',
         await linkOf(c, person),
         '',
@@ -123,7 +126,7 @@ sendingRoutes.get(`${DOCUMENT}/share`, async (c) => {
       ].join('\n'),
     })),
   );
-  return render(c, <SharePage thread={found.thread} letters={letters} />);
+  return render(c, <SharePage thread={found.thread} letters={letters} language={language} />);
 });
 
 sendingRoutes.post(`${DOCUMENT}/withdraw`, async (c) => {
@@ -173,12 +176,14 @@ sendingRoutes.get(`${DOCUMENT}/preview`, async (c) => {
       project={shown}
       seller={settings.name}
       hasLogo={settings.hasLogo}
-      words={customerWords('en')}
       timeZone={c.env.TIME_ZONE}
       address={null}
       banner={
-        <nav class="banner" aria-label={en.editor.view}>
-          <span>{thread.agreement ? t.record : t.title}</span>
+        <nav class="banner" lang="en" dir="ltr" aria-label={en.editor.view}>
+          <span>
+            {thread.agreement ? t.record : t.title}
+            {thread.agreement?.proof === 'code' && ` ${t.withCode}`}
+          </span>
           <span class="choices">
             <a class="button button-top" href={back}>
               {thread.agreement ? en.projects.back : en.send.back}
@@ -200,10 +205,13 @@ sendingRoutes.get(`${DOCUMENT}/preview`, async (c) => {
 sendingRoutes.get(`${DOCUMENT}/word`, async (c) => {
   const preview = await readPreview(c, c.req.param('id'));
   if (!preview) return c.notFound();
-  const { version, thread } = preview;
+  const { version, thread, project } = preview;
   const { body } = version;
   const answers = thread.agreement?.answers ?? thread.answers;
-  const file = await toDocx(body, customerWords('en'), answers);
+  const file = await toDocx(body, customerWords(project.language), {
+    answers,
+    pictures: await readPictures(c.env.DB, body.content),
+  });
   const name = encodeURIComponent(`${body.title}.docx`).replaceAll("'", '%27');
   return c.body(file, 200, {
     'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -247,6 +255,7 @@ async function projectPage(
       today={dateIn(c.env.TIME_ZONE)}
       templates={templates}
       others={others}
+      canSendEmail={canSendEmail(c.env)}
       {...form}
     />,
     form ? 422 : 200,
@@ -254,6 +263,17 @@ async function projectPage(
 }
 
 sendingRoutes.get(PROJECT, (c) => projectPage(c, c.req.param('id')));
+
+/** The language and the code. Both work at once, also for versions that were sent. */
+sendingRoutes.post(`${PROJECT}/page`, async (c) => {
+  const id = c.req.param('id');
+  const { language, asksCode } = await readFields(c, ['language', 'asksCode']);
+  const needsCode = asksCode === 'yes' && canSendEmail(c.env);
+  await c.env.DB.prepare('UPDATE projects SET language = ?, asks_code = ? WHERE id = ?')
+    .bind(isLanguage(language) ? language : 'en', needsCode ? 1 : 0, id)
+    .run();
+  return c.redirect(`/projects/${id}`, 303);
+});
 
 sendingRoutes.post(`${PROJECT}/people`, async (c) => {
   const id = c.req.param('id');

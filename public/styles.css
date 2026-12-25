@@ -417,6 +417,13 @@ input[type="color"].input {
   color: var(--soft);
   pointer-events: none;
 }
+.text img,
+.ProseMirror img[data-image] {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
 .ProseMirror [data-video] {
   padding: 14px 18px;
   background: var(--ground);
@@ -823,6 +830,20 @@ blockquote {
 }
 
 /* The page of the customer */
+.toast {
+  position: fixed;
+  z-index: 5;
+  inset-block-end: 24px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 12px 20px;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: #fff;
+  transform: translateX(-50%);
+}
 .banner {
   display: flex;
   flex-wrap: wrap;
@@ -1230,4 +1251,24 @@ fieldset {
   .act {
     break-inside: avoid;
   }
+}
+
+/* Arabic letters are joined, so space between them would break the words. */
+:is(h1, h2, h3, .logo, #title):lang(ar) {
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+body:lang(ar) {
+  line-height: 1.7;
+}
+/* The thread goes the other way too. */
+:dir(rtl) .knot-wide {
+  transform: scaleX(-1);
+}
+/* Each line of the freelancer or the customer has its own direction, such as an English
+   sentence on an Arabic page. */
+.text :is(p, h2, h3, li),
+.said-words,
+.ProseMirror :is(p, h2, h3, li) {
+  unicode-bidi: plaintext;
 }

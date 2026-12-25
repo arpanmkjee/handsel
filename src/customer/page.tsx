@@ -1,7 +1,7 @@
 import type { Child } from 'hono/jsx';
 import { needsName } from '../documents/actions';
 import type { DocJson } from '../editor/schema';
-import type { CustomerWords } from '../i18n/customer';
+import { type CustomerWords, customerWords } from '../i18n/customer';
 import { dateIn, formatDate } from '../lib/days';
 import { fieldsIn } from '../sending/answers';
 import { type Changes, compare, linesIn, textOf } from '../sending/compare';
@@ -19,17 +19,25 @@ import { Document } from '../ui/layout';
 import { type Step, Steps } from '../ui/thread';
 import { DocumentText } from './document';
 
+/** Something about the last step of one version, such as a wrong name. */
+export interface Notice {
+  versionId: string;
+  name?: string;
+  error?: string;
+  /** An email with a code is on its way to this address. */
+  codeFor?: string;
+}
+
 export interface CustomerPageProps {
   project: ProjectThreads;
   seller: string;
   hasLogo?: boolean;
-  words: CustomerWords;
   timeZone: string;
   /** The address of the page, for its forms. Null shows the page without any form. */
   address: string | null;
   /** The document that shows its earlier words. */
   showsChangesOf?: string;
-  error?: { text: string; versionId: string; name?: string };
+  notice?: Notice;
   /** A line above the page, for the freelancer only. */
   banner?: Child;
 }
@@ -164,6 +172,7 @@ const CommentForm = ({ address, versionId, line, words }: CommentFormProps) => (
 );
 
 interface ActionProps extends CustomerPageProps {
+  words: CustomerWords;
   sent: Sent;
   today: string;
 }
@@ -176,9 +185,11 @@ const isOpenFor = ({ thread, newest }: Sent, today: string) =>
   !thread.comments.some((comment) => isBlocking(comment, newest.number));
 
 /** The one action of a document, or the reason why there is none now. */
-const ActionCard = ({ sent, today, words, seller, address, timeZone, error }: ActionProps) => {
+const ActionCard = (props: ActionProps) => {
+  const { sent, today, words, seller, address, timeZone, project } = props;
   const { thread, newest, state } = sent;
   const action = words.actions[newest.body.action];
+  const notice = props.notice?.versionId === newest.id ? props.notice : null;
   const day = (seconds: number) => formatDate(dateIn(timeZone, seconds), words.locale);
   if (thread.agreement) {
     const { name, versionNumber, agreedAt } = thread.agreement;
@@ -250,15 +261,34 @@ const ActionCard = ({ sent, today, words, seller, address, timeZone, error }: Ac
                     name="name"
                     autocomplete="name"
                     maxlength={120}
-                    value={error?.versionId === newest.id ? error.name : undefined}
+                    value={notice?.name}
                     required
                   />
                 </label>
               </div>
             )}
-            {error?.versionId === newest.id && (
+            {notice?.codeFor && (
+              <div class="field">
+                <p role="status">{words.code.sent(notice.codeFor)}</p>
+                <label>
+                  <span>{words.code.label}</span>
+                  <input
+                    class="input"
+                    name="code"
+                    inputmode="numeric"
+                    autocomplete="one-time-code"
+                    maxlength={12}
+                    required
+                  />
+                </label>
+              </div>
+            )}
+            {project.asksCode && needsName(newest.body.action) && !notice?.codeFor && (
+              <p class="soft">{words.code.first}</p>
+            )}
+            {notice?.error && (
               <p class="error" role="alert">
-                {error.text}
+                {notice.error}
               </p>
             )}
             <p
@@ -272,6 +302,17 @@ const ActionCard = ({ sent, today, words, seller, address, timeZone, error }: Ac
             <button type="submit" class="button">
               {action.button}
             </button>
+            {notice?.codeFor && (
+              <button
+                type="submit"
+                class="button button-quiet"
+                name="again"
+                value="yes"
+                formnovalidate
+              >
+                {words.code.again}
+              </button>
+            )}
           </form>
           <details class="decline">
             <summary>{words.no}</summary>
@@ -329,6 +370,7 @@ const SentDocument = (props: ActionProps & { isOnly: boolean }) => {
           changes={changes}
           showsOld={showsOld}
           seller={seller}
+          images={address ? `${address}/images` : '/images'}
           answers={thread.agreement?.answers ?? thread.answers}
           form={canAct ? answerForm(thread) : null}
           below={(line) => (
@@ -360,7 +402,8 @@ const SentDocument = (props: ActionProps & { isOnly: boolean }) => {
 
 /** All documents that were sent to the customer. The newest one is first. */
 export const CustomerPage = (props: CustomerPageProps) => {
-  const { project, words, seller, hasLogo, timeZone, banner, address } = props;
+  const { project, seller, hasLogo, timeZone, banner, address } = props;
+  const words = customerWords(project.language);
   const today = dateIn(timeZone);
   const sent = project.threads
     .flatMap((thread): Sent[] => {
@@ -379,7 +422,11 @@ export const CustomerPage = (props: CustomerPageProps) => {
   const [first] = sent;
   const title = sent.length === 1 && first ? first.newest.body.title : project.title;
   return (
-    <Document title={title} head={address && <script type="module" src="/customer.js" />}>
+    <Document
+      title={title}
+      language={project.language}
+      head={address && <script type="module" src="/customer.js" />}
+    >
       <a href="#main" class="skip-link">
         {words.skip}
       </a>
@@ -399,7 +446,13 @@ export const CustomerPage = (props: CustomerPageProps) => {
       </header>
       <main id="main" class="hero-main">
         {sent.map((one) => (
-          <SentDocument {...props} sent={one} today={today} isOnly={sent.length === 1} />
+          <SentDocument
+            {...props}
+            words={words}
+            sent={one}
+            today={today}
+            isOnly={sent.length === 1}
+          />
         ))}
         {address && <p class="soft footer">{words.footer}</p>}
       </main>

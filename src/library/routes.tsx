@@ -12,6 +12,7 @@ import { nameOf } from '../documents/templates';
 import { EditorPage } from '../documents/views';
 import { checkDocument } from '../editor/schema';
 import type { AppEnv } from '../env';
+import type { Language } from '../i18n/customer';
 import { en } from '../i18n/en';
 import { readFields } from '../lib/form';
 import { ID } from '../lib/id';
@@ -70,7 +71,9 @@ libraryRoutes.post('/templates', async (c) => {
   const { from } = await readFields(c, ['from']);
   const currency = await usualCurrency(c.env.DB);
   const { terms } = await readSettings(c.env);
-  const start = from ? await findTemplate(c.env.DB, from, { terms, currency }) : null;
+  const start = from
+    ? await findTemplate(c.env.DB, from, { terms, currency, language: 'en' })
+    : null;
   const section = [
     {
       type: 'heading',
@@ -98,6 +101,7 @@ libraryRoutes.get(`/templates/${ID}`, async (c) => {
   const { id, name, action, currency, content, revision } = template;
   const data: EditorData = {
     mode: 'template',
+    language: 'en',
     address: `/templates/${id}`,
     id,
     projectId: '',
@@ -181,19 +185,19 @@ libraryRoutes.post('/library', async (c) => {
 libraryRoutes.post(`/projects/${ID}/documents`, async (c) => {
   const projectId = c.req.param('id');
   const { template } = await readFields(c, ['template']);
-  const project = await c.env.DB.prepare('SELECT currency FROM projects WHERE id = ?')
+  const project = await c.env.DB.prepare('SELECT currency, language FROM projects WHERE id = ?')
     .bind(projectId)
-    .first<{ currency: string }>();
+    .first<{ currency: string; language: Language }>();
   if (!project) return c.notFound();
   const { terms } = await readSettings(c.env);
-  const { currency } = project;
-  const start = await findTemplate(c.env.DB, template, { terms, currency });
+  const { currency, language } = project;
+  const start = await findTemplate(c.env.DB, template, { terms, currency, language });
   if (!start) return c.redirect(`/projects/${projectId}`, 303);
   const { id, statements } = documentStatements(c.env.DB, {
     projectId,
     template: start.key,
     action: start.action,
-    title: start.name,
+    title: start.title,
     content: copyOf(start.content, start.currency === currency),
   });
   await c.env.DB.batch(statements);

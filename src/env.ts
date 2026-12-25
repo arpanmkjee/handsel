@@ -1,3 +1,8 @@
+/** The part of Cloudflare's AI that Handsel uses. */
+export interface CloudflareAi {
+  run(model: string, input: object): Promise<unknown>;
+}
+
 export interface Bindings {
   DB: D1Database;
   /** The freelancer signs in with this key. */
@@ -15,7 +20,9 @@ export interface Bindings {
   AI_KEY?: string;
   /** Optional. The address of a service that works like OpenAI, such as "https://api.example.com/v1". */
   AI_ADDRESS?: string;
-  /** Optional for Claude, and necessary with AI_ADDRESS. */
+  /** Optional. The AI of Cloudflare, which needs no key. AI_KEY goes first. */
+  AI?: CloudflareAi;
+  /** Optional for Claude and Cloudflare, and necessary with AI_ADDRESS. */
   AI_MODEL?: string;
 }
 

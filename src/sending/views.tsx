@@ -1,10 +1,12 @@
 import type { Missing } from '../documents/missing';
 import { nameOf } from '../documents/templates';
+import { directionOf, type Language } from '../i18n/customer';
 import { en } from '../i18n/en';
 import type { Errors } from '../lib/form';
 import type { TemplateNote } from '../library/repository';
 import { MAX_NAME } from '../projects/form';
 import type { listOtherProjects } from '../projects/repository';
+import { LanguageField } from '../projects/views';
 import { Field } from '../ui/field';
 import { Page } from '../ui/layout';
 import type { Person, ProjectThreads } from './repository';
@@ -72,11 +74,12 @@ export const SendPage = ({ thread, missing, expiresOn, today, error, ...numbers 
 };
 
 interface ShareProps {
+  language: Language;
   thread: Thread;
   letters: { person: Person; text: string }[];
 }
 
-export const SharePage = ({ thread, letters }: ShareProps) => {
+export const SharePage = ({ thread, letters, language }: ShareProps) => {
   const title = t.ready(thread.versions[0]?.number ?? 1);
   return (
     <Page title={title} head={<Script />}>
@@ -93,6 +96,8 @@ export const SharePage = ({ thread, letters }: ShareProps) => {
               rows={8}
               readonly
               aria-label={person.name}
+              lang={language}
+              dir={directionOf(language)}
             >
               {text}
             </textarea>
@@ -174,6 +179,7 @@ interface ProjectProps {
   project: ProjectThreads;
   templates: TemplateNote[];
   others: OtherProject[];
+  canSendEmail: boolean;
   links: Record<string, string>;
   today: string;
   fields?: { name: string; email: string };
@@ -184,6 +190,7 @@ export const ProjectPage = ({
   project,
   templates,
   others,
+  canSendEmail,
   links,
   today,
   fields,
@@ -234,6 +241,29 @@ export const ProjectPage = ({
             </button>
           </form>
         </details>
+      </section>
+      <section class="card stack">
+        <h2>{p.page}</h2>
+        <form method="post" action={`/projects/${project.id}/page`} class="stack">
+          <LanguageField language={project.language} />
+          <label class="check">
+            <input
+              type="checkbox"
+              name="asksCode"
+              value="yes"
+              checked={project.asksCode}
+              disabled={!canSendEmail}
+              aria-describedby="code-text"
+            />
+            {p.asksCode}
+          </label>
+          <p class="soft" id="code-text">
+            {canSendEmail ? p.codeText : p.noEmail}
+          </p>
+          <button type="submit" class="button button-quiet">
+            {p.savePage}
+          </button>
+        </form>
       </section>
       <section class="card stack">
         <h2>{p.people}</h2>

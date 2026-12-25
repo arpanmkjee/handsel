@@ -6,6 +6,7 @@ import { videoIn } from '../../lib/video';
 import type { DocJson } from '../schema';
 import { ask } from './ask';
 import { make } from './dom';
+import { chooseImage } from './image';
 import { insertItem } from './keys';
 import { findScope, selectedItem } from './lines';
 
@@ -53,7 +54,7 @@ function insertPart(editor: Editor, part: keyof typeof PART_WORDS) {
 }
 
 /** Everything that "/" can add. "projectScope" gives the items that the project has. */
-export const insertsWith = (projectScope: () => DocJson): Insert[] => [
+export const insertsWith = (projectScope: () => DocJson, canSave: boolean): Insert[] => [
   {
     id: 'item',
     label: t.insert.item,
@@ -99,6 +100,18 @@ export const insertsWith = (projectScope: () => DocJson): Insert[] => [
     isPossible: isOutsideScope,
     run: (editor) => void addVideo(editor),
   },
+  // The sample saves nothing, so it has no place for a file.
+  ...(canSave
+    ? [
+        {
+          id: 'image',
+          label: t.insert.image,
+          words: ['image', 'photo', 'logo'],
+          isPossible: isOutsideScope,
+          run: chooseImage,
+        },
+      ]
+    : []),
 ];
 
 const matches = (insert: Insert, query: string) =>

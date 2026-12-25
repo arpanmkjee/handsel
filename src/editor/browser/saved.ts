@@ -7,7 +7,7 @@ import type { SavedPart } from '../../library/parts';
 import type { DocJson } from '../schema';
 import { ask } from './ask';
 import { focusNow } from './keys';
-import { findScope, selectedItem } from './lines';
+import { findScope, selectedItem, selectedNode } from './lines';
 import { post } from './requests';
 import type { Insert } from './slash';
 
@@ -28,8 +28,8 @@ function selectedPiece(editor: Editor): Pick<SavedPart, 'kind' | 'name' | 'conte
     };
   }
   const { $from } = state.selection;
-  if ($from.depth === 0) return null;
-  const first = $from.node(1);
+  const first = $from.depth > 0 ? $from.node(1) : selectedNode(state)?.node;
+  if (!first) return null;
   const isSection = (node: Node) => node.type.name === 'heading' && node.attrs.level === 2;
   const nodes = [first];
   for (let index = $from.index(0) + 1; isSection(first) && index < state.doc.childCount; index++) {
@@ -38,7 +38,11 @@ function selectedPiece(editor: Editor): Pick<SavedPart, 'kind' | 'name' | 'conte
     nodes.push(next);
   }
   const content = nodes.map((node) => node.toJSON());
-  return { kind: 'part', name: first.textContent, content: { type: 'doc', content } };
+  return {
+    kind: 'part',
+    name: first.textContent || String(first.attrs.alt ?? ''),
+    content: { type: 'doc', content },
+  };
 }
 
 /** Asks for a name, and keeps the selected piece. The result is a message, or nothing. */

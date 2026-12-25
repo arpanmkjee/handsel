@@ -31,6 +31,7 @@ export const sampleData = (): EditorData => ({
   title: 'A shop for plants',
   customer: SAMPLE_CUSTOMER,
   currency: 'EUR',
+  language: 'en',
   content: sampleContent(),
   scope: { type: 'scope', attrs: { showsEffort: false } },
   revision: 1,

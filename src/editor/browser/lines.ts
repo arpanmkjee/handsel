@@ -1,8 +1,9 @@
 import type { Editor } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
-import type { EditorState } from '@tiptap/pm/state';
+import { type EditorState, NodeSelection } from '@tiptap/pm/state';
 import {
   ENTRIES,
+  type ImageAttrs,
   type ItemAttrs,
   type OptionAttrs,
   type QuestionAttrs,
@@ -13,7 +14,8 @@ import {
 export type LineAttrs = ItemAttrs &
   OptionAttrs &
   QuestionAttrs &
-  TaskAttrs & {
+  TaskAttrs &
+  Pick<ImageAttrs, 'alt'> & {
     needsCheck: boolean;
     /** Only headings have it. */
     instruction: string;
@@ -34,9 +36,16 @@ export function selectedItem({ selection }: EditorState): Line | null {
   return null;
 }
 
+/** A picture or a video that is selected as one piece. */
+export const selectedNode = ({ selection }: EditorState): Line | null =>
+  selection instanceof NodeSelection ? { node: selection.node, position: selection.from } : null;
+
 /** The ids of everything around the cursor, such as a paragraph in a list. */
-export function selectedIds({ selection: { $from } }: EditorState): string[] {
+export function selectedIds(state: EditorState): string[] {
+  const { $from } = state.selection;
   const ids: string[] = [];
+  const single = selectedNode(state);
+  if (single?.node.attrs.id) ids.push(single.node.attrs.id);
   for (let depth = $from.depth; depth > 0; depth--) {
     const { id } = $from.node(depth).attrs;
     if (id) ids.push(id);

@@ -6,6 +6,7 @@ import {
   type QuestionAttrs,
   type TaskAttrs,
 } from '../editor/schema';
+import { en } from '../i18n/en';
 
 const textIn = (part: DocJson): string =>
   part.text ?? (part.content ?? []).map((child) => textIn(child as DocJson)).join('');
@@ -33,6 +34,7 @@ export function plainText(title: string, content: DocJson, format: (price: numbe
       add(details as DocJson);
       if (choices) lines.push(choices);
     } else if (part.type === 'video') lines.push(String(part.attrs?.url));
+    else if (part.type === 'image') lines.push(`[${part.attrs?.alt || en.editor.insert.image}]`);
     else if (part.type === 'paragraph' || part.type === 'heading') lines.push(textIn(part));
     else
       part.content?.forEach((child) => {

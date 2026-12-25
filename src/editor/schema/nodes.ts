@@ -86,6 +86,10 @@ const KEYS: Record<string, string> = {
   'data-effort': 'effort',
   'data-assumptions': 'assumptions',
   'data-video': 'url',
+  'data-image': 'file',
+  'data-alt': 'alt',
+  'data-width': 'width',
+  'data-height': 'height',
   'data-open': 'showsEffort',
   'data-check': 'needsCheck',
   'data-instruction': 'instruction',
@@ -231,6 +235,39 @@ export const Video = Node.create({
   renderHTML: ({ HTMLAttributes, node }) => ['div', HTMLAttributes, node.attrs.url],
 });
 
+export interface ImageAttrs {
+  /** The SHA-256 of the picture. It is also the name of the file. */
+  file: string;
+  /** The words for people who cannot see the picture. */
+  alt: string;
+  width: number;
+  height: number;
+}
+
+const isHash = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
+const isSize = (value: unknown) =>
+  Number.isInteger(value) && Number(value) > 0 && Number(value) <= 4000;
+const isAlt = (value: unknown) => typeof value === 'string' && value.length <= MAX_ALT;
+export const MAX_ALT = 300;
+
+export const Image = Node.create({
+  name: 'image',
+  group: 'part',
+  atom: true,
+  draggable: true,
+  addAttributes: () => ({
+    file: attribute('data-image', '', isHash),
+    alt: attribute('data-alt', '', isAlt),
+    width: attribute('data-width', 0, isSize, Number),
+    height: attribute('data-height', 0, isSize, Number),
+  }),
+  parseHTML: () => [{ tag: 'img[data-image]' }],
+  renderHTML({ HTMLAttributes, node }) {
+    const { file, alt, width, height } = node.attrs as ImageAttrs;
+    return ['img', { ...HTMLAttributes, src: `/images/${file}`, alt, width, height }];
+  },
+});
+
 export const PARTS = [
   ItemTitle,
   ItemDetails,
@@ -243,4 +280,5 @@ export const PARTS = [
   Task,
   partOf('checklist', 'task'),
   Video,
+  Image,
 ];

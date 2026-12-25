@@ -1,4 +1,5 @@
 import { nameOf } from '../documents/templates';
+import { LANGUAGES } from '../i18n/customer';
 import { en } from '../i18n/en';
 import type { Errors } from '../lib/form';
 import { CURRENCIES } from '../lib/money';
@@ -59,6 +60,16 @@ interface NewProjectProps {
   chosen: string[];
 }
 
+export const LanguageField = ({ language }: { language: string }) => (
+  <Field label={t.language} name="language">
+    {Object.entries(LANGUAGES).map(([key, name]) => (
+      <option value={key} selected={key === language}>
+        {name}
+      </option>
+    ))}
+  </Field>
+);
+
 export const TemplateChoice = ({
   templates,
   chosen,
@@ -118,6 +129,7 @@ export const NewProjectPage = ({ fields, errors = {}, templates, chosen }: NewPr
           </option>
         ))}
       </Field>
+      <LanguageField language={fields.language} />
       <details open={chosen.join() !== 'proposal'}>
         <summary>{t.moreDocuments}</summary>
         <TemplateChoice templates={templates} chosen={chosen} legend={t.whichDocuments} />

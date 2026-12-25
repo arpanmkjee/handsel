@@ -30,7 +30,7 @@ const actionWords = {
       `Please answer the questions in “${title}” by ${date}.`,
     waits: 'Your answers',
     heading: 'Are your answers complete?',
-    text: () => 'You can leave a question empty if you do not know the answer.',
+    text: (_version: number) => 'You can leave a question empty if you do not know the answer.',
     button: 'Send answers',
     done: 'You sent your answers',
     doneBy: (name: string, _version: number, date: string) =>
@@ -41,7 +41,7 @@ const actionWords = {
     pleaseBy: (title: string, date: string) => `Please complete the list in “${title}” by ${date}.`,
     waits: 'Your list',
     heading: 'Is the list complete?',
-    text: () => 'Your ticks are saved. Send the list when everything is ready.',
+    text: (_version: number) => 'Your ticks are saved. Send the list when everything is ready.',
     button: 'Complete the list',
     done: 'You completed the list',
     doneBy: (name: string, _version: number, date: string) =>
@@ -55,8 +55,6 @@ export const en = {
   forCustomer: 'for',
   skip: 'Skip to the content',
   version: (number: number) => `Version ${number}`,
-  preview: 'Preview',
-  previewText: 'The customer cannot see this yet.',
   print: 'You can print this page or save it as a PDF.',
   actions: actionWords,
   steps: {
@@ -100,8 +98,6 @@ export const en = {
   total: 'Total',
   effort: 'Effort',
   assumptions: 'Assumptions',
-  answer: 'Your answer',
-  answeredBy: 'Answer',
   noAnswer: 'No answer',
   chooseOne: 'Choose one',
   chooseMany: 'Choose what fits. You can choose several.',
@@ -128,6 +124,30 @@ export const en = {
   no: 'No, thank you',
   noReason: 'What is the reason? You can leave this empty.',
   noSend: 'Say no',
+  code: {
+    label: 'Code from the email',
+    sent: (email: string) => `We sent a code to ${email}. It is valid for 15 minutes.`,
+    first: 'You then get a code by email. It shows that it is really you.',
+    wrong: 'This code is not right, or it is too old.',
+    again: 'Send a new code',
+    failed: 'The code could not be sent. Try again in a few minutes.',
+    subject: (code: string) => `${code} is your code`,
+    text: (code: string, title: string, seller: string) =>
+      `${code}\n\nWith this code you agree to “${title}” from ${seller}. It is valid for 15 minutes.\n\nYou did not ask for it? Then ignore this email.`,
+  },
+  /** The text that the freelancer sends from their own mailbox. */
+  letter: {
+    greeting: (name: string) => `Hello ${name},`,
+    here: (title: string, number: number) =>
+      number > 1 ? `here is version ${number} of “${title}”.` : `here is “${title}”.`,
+    until: (date: string) => `It is valid until ${date}.`,
+    message: {
+      sign: 'Please read it, and agree if everything is right.',
+      agree: 'Please read it, and agree if everything is right.',
+      answers: 'Please answer the questions on this page.',
+      complete: 'Please go through the list on this page.',
+    },
+  },
   errors: {
     title: 'This was not sent',
     name: 'Write your full name.',

@@ -1,4 +1,5 @@
 import type { OpenDocument } from '../documents/document';
+import type { Language } from '../i18n/customer';
 import { hashToken } from '../lib/crypto';
 import { nowInSeconds } from '../lib/time';
 import type { Answers } from './answers';
@@ -17,6 +18,9 @@ export interface ProjectThreads {
   customer: string;
   title: string;
   currency: string;
+  language: Language;
+  /** An agreement also needs a code from an email. */
+  asksCode: boolean;
   people: Person[];
   threads: Thread[];
 }
@@ -50,7 +54,8 @@ export async function readThreads(
   const inProject = '(SELECT id FROM documents WHERE project_id = ?1)';
   const [projects, people, documents, versions, comments, agreements, answers] = await db.batch(
     [
-      'SELECT id, customer, title, currency FROM projects WHERE id = ?1',
+      `SELECT id, customer, title, currency, language, asks_code AS asksCode
+       FROM projects WHERE id = ?1`,
       `SELECT id, name, email, link_number AS linkNumber FROM people
        WHERE project_id = ?1 ORDER BY rowid`,
       `SELECT documents.id, template, documents.title, action, revision,
@@ -69,7 +74,7 @@ export async function readThreads(
               wants_change AS wantsChange, created_at AS createdAt, reply, result,
               replied_version AS repliedVersion
        FROM comments WHERE document_id IN ${inProject} ORDER BY created_at, rowid`,
-      `SELECT document_id AS documentId, version_number AS versionNumber, name, email,
+      `SELECT document_id AS documentId, version_number AS versionNumber, name, email, proof,
               agreed_at AS agreedAt, hash, answers
        FROM agreements WHERE document_id IN ${inProject}`,
       `SELECT document_id AS documentId, line_id AS lineId, value
@@ -83,6 +88,7 @@ export async function readThreads(
 
   return {
     ...project,
+    asksCode: !!project.asksCode,
     people: (people?.results ?? []) as Person[],
     threads: ((documents?.results ?? []) as DocumentRow[]).map((document) => {
       const agreement = of<AgreementRow>(agreements, document.id)[0];

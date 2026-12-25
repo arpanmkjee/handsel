@@ -1,4 +1,5 @@
 import { raw } from 'hono/html';
+import { directionOf } from '../i18n/customer';
 import { en } from '../i18n/en';
 import { MAX_NAME } from '../projects/form';
 import { Document, Logo } from '../ui/layout';
@@ -25,6 +26,7 @@ const BACK: Record<EditorData['mode'], (data: EditorData) => string> = {
 
 /** The frame of the editor. The script in public/editor.js brings it to life. */
 export const EditorPage = ({ document }: { document: EditorData }) => {
+  const language = { lang: document.language, dir: directionOf(document.language) };
   const isDocument = document.mode === 'document';
   const isTemplate = document.mode === 'template';
   const kind = isTemplate ? en.template.name : nameOf(document.template);
@@ -78,6 +80,7 @@ export const EditorPage = ({ document }: { document: EditorData }) => {
           <h1 class="visually-hidden">{kind}</h1>
           <textarea
             id="title"
+            {...language}
             rows={1}
             maxlength={MAX_NAME}
             aria-label={titleLabel}
@@ -85,7 +88,7 @@ export const EditorPage = ({ document }: { document: EditorData }) => {
           >
             {document.title}
           </textarea>
-          <div id="text" />
+          <div id="text" {...language} />
           <p class="choices paper-end">
             <button type="button" id="insert" class="button button-quiet">
               {t.insert.button}

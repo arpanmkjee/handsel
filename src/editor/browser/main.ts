@@ -10,6 +10,7 @@ import { copiesOf } from './copies';
 import { byId, make } from './dom';
 import { draftPanel } from './draft';
 import { addFormatBar, linkKey } from './format';
+import { ImageFiles } from './image';
 import { focusNow, ItemKeys } from './keys';
 import { findScope } from './lines';
 import { addMissing } from './missing';
@@ -55,7 +56,7 @@ async function send(body: SaveBody): Promise<SaveResult> {
   return response.status === 422 || response.status === 404 ? 'refused' : 'offline';
 }
 
-const inserts = insertsWith(() => projectScope);
+const inserts = insertsWith(() => projectScope, start.mode !== 'sample');
 const comments = createComments(start.comments, start.sentNumber);
 const proofs = createProofs(start);
 
@@ -68,6 +69,7 @@ const editor = new Editor({
     MoveKeys,
     hintsWith(comments, proofs),
     Paste,
+    ...(start.mode === 'sample' ? [] : [ImageFiles]),
     slashWith(() => [...inserts, ...savedInserts(start)]),
   ],
   content: start.content,

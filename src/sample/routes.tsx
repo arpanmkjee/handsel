@@ -5,7 +5,6 @@ import { CustomerPage } from '../customer/page';
 import { EditorPage } from '../documents/views';
 import { checkDocument } from '../editor/schema';
 import type { AppEnv } from '../env';
-import { customerWords } from '../i18n/customer';
 import { en } from '../i18n/en';
 import { readFields } from '../lib/form';
 import { nowInSeconds } from '../lib/time';
@@ -58,6 +57,8 @@ sampleRoutes.post('/sample/preview', async (c) => {
         customer: data.customer,
         title,
         currency: data.currency,
+        language: data.language,
+        asksCode: false,
         people: [],
         threads: [
           {
@@ -87,7 +88,6 @@ sampleRoutes.post('/sample/preview', async (c) => {
         ],
       }}
       seller={SAMPLE_SELLER}
-      words={customerWords('en')}
       timeZone={c.env.TIME_ZONE}
       address={null}
       banner={

@@ -12,3 +12,8 @@ FREELANCER_NAME="Northlight Studio"
 # AI_KEY=""
 # AI_ADDRESS="http://localhost:11434/v1"
 # AI_MODEL=""
+
+# Optional: emails with news for you, and with codes for your customers. See the README.
+# RESEND_API_KEY=""
+# EMAIL_FROM=""
+# FREELANCER_EMAIL=""

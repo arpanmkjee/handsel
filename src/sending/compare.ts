@@ -1,7 +1,7 @@
 import { type DocJson, ENTRIES } from '../editor/schema';
 
 /** The parts that the customer can comment on. Text inside an item belongs to the item. */
-const LINES = ['heading', 'paragraph', 'listItem', ...ENTRIES, 'video'];
+const LINES = ['heading', 'paragraph', 'listItem', ...ENTRIES, 'video', 'image'];
 
 export interface Changes {
   /** Lines that are new, and lines that changed with their old content. */
@@ -12,6 +12,7 @@ export interface Changes {
 export const textOf = (part: DocJson): string => {
   if (part.type === 'text') return part.text ?? '';
   if (part.type === 'video') return String(part.attrs?.url ?? '');
+  if (part.type === 'image') return String(part.attrs?.alt || '🖼');
   const isBlock = part.type !== 'paragraph' && part.type !== 'heading' && part.type !== 'itemTitle';
   return (part.content ?? [])
     .map((child) => textOf(child as DocJson))

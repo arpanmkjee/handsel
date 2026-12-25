@@ -1,6 +1,7 @@
 import { copyOf } from '../documents/copy';
 import { documentStatements } from '../documents/create';
 import { EMPTY_SCOPE } from '../documents/scope';
+import type { Language } from '../i18n/customer';
 import { nowInSeconds } from '../lib/time';
 import { type Start, startOf } from '../library/repository';
 import { type State, stateFrom } from '../sending/state';
@@ -9,6 +10,8 @@ export interface NewProject {
   customer: string;
   title: string;
   currency: string;
+  /** The language of the customer. */
+  language?: Language;
   person: { name: string; email: string };
 }
 
@@ -22,8 +25,8 @@ export interface Project {
 /** The first document has the title of the project. The others keep the names of their templates. */
 export async function createProject(
   db: D1Database,
-  { customer, title, currency, person }: NewProject,
-  starts: Start[] = [startOf('proposal', '', currency)],
+  { customer, title, currency, language = 'en', person }: NewProject,
+  starts: Start[] = [startOf('proposal', { terms: '', currency, language })],
 ): Promise<{ projectId: string; documentId: string }> {
   const projectId = crypto.randomUUID();
   const documents = starts.map((start, index) =>
@@ -31,17 +34,25 @@ export async function createProject(
       projectId,
       template: start.key,
       action: start.action,
-      title: index === 0 ? title : start.name,
+      title: index === 0 ? title : start.title,
       content: copyOf(start.content, start.currency === currency),
     }),
   );
   await db.batch([
     db
       .prepare(
-        `INSERT INTO projects (id, customer, title, currency, scope, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO projects (id, customer, title, currency, language, scope, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
       )
-      .bind(projectId, customer, title, currency, JSON.stringify(EMPTY_SCOPE), nowInSeconds()),
+      .bind(
+        projectId,
+        customer,
+        title,
+        currency,
+        language,
+        JSON.stringify(EMPTY_SCOPE),
+        nowInSeconds(),
+      ),
     db
       .prepare('INSERT INTO people (id, project_id, name, email) VALUES (?, ?, ?, ?)')
       .bind(crypto.randomUUID(), projectId, person.name, person.email),

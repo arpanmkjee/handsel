@@ -1,7 +1,15 @@
 import type { Action } from '../documents/actions';
 import type { SaveInput } from '../documents/document';
-import { contentOf, isOurs, nameOf, TEMPLATES, type Template } from '../documents/templates';
+import {
+  contentOf,
+  isOurs,
+  nameOf,
+  TEMPLATES,
+  type Template,
+  titleOf,
+} from '../documents/templates';
 import type { DocJson } from '../editor/schema';
+import type { Language } from '../i18n/customer';
 import { nowInSeconds } from '../lib/time';
 import type { SavedPart } from './parts';
 
@@ -22,7 +30,16 @@ export interface OwnTemplate {
 }
 
 /** Everything that a new document takes from its template. */
-export type Start = Pick<OwnTemplate, 'name' | 'action' | 'currency' | 'content'> & { key: string };
+export type Start = Pick<OwnTemplate, 'name' | 'action' | 'currency' | 'content'> & {
+  key: string;
+  title: string;
+};
+
+interface About {
+  terms: string;
+  currency: string;
+  language: Language;
+}
 
 const ours: TemplateNote[] = Object.entries(TEMPLATES).map(([key, { action }]) => ({
   key,
@@ -50,21 +67,22 @@ export async function openTemplate(db: D1Database, id: string): Promise<OwnTempl
 }
 
 /** The start of a document from one of our templates. */
-export function startOf(key: string, terms: string, currency: string): Start {
+export function startOf(key: string, { terms, currency, language }: About): Start {
   const template = TEMPLATES[key] as Template;
-  const content = contentOf(template, terms);
-  return { key, name: nameOf(key), action: template.action, currency, content };
+  const content = contentOf(template, terms, language);
+  const title = titleOf(key, language);
+  return { key, name: nameOf(key), title, action: template.action, currency, content };
 }
 
 /** Finds one of ours or one of the freelancer. */
 export async function findTemplate(
   db: D1Database,
   key: string,
-  { terms, currency }: { terms: string; currency: string },
+  about: About,
 ): Promise<Start | null> {
-  if (isOurs(key)) return startOf(key, terms, currency);
+  if (isOurs(key)) return startOf(key, about);
   const own = await openTemplate(db, key);
-  return own && { ...own, key: own.name };
+  return own && { ...own, key: own.name, title: own.name };
 }
 
 export async function addToLibrary(

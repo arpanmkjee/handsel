@@ -380,3 +380,36 @@ it('marks and instructions never go to the customer', () => {
   expect(body).not.toContain('SECRET');
   expect(body).not.toContain('needsCheck');
 });
+
+describe('the AI of Cloudflare', () => {
+  const stream = (...events: object[]) =>
+    new Response(
+      [...events.map((event) => `data: ${JSON.stringify(event)}\n\n`), 'data: [DONE]\n\n'].join(''),
+    ).body;
+  const read = async (ai: ReturnType<typeof aiOf>) => {
+    let text = '';
+    for await (const piece of ai?.write({ system: 's', user: 'u' }) ?? []) text += piece;
+    return text;
+  };
+
+  it('needs no key, and reads both kinds of answers', async () => {
+    const run = vi
+      .fn()
+      .mockResolvedValueOnce(stream({ choices: [{ delta: { content: 'Hel' } }] }, { choices: [] }))
+      .mockResolvedValueOnce(stream({ response: 'Hel' }, { response: 'lo' }));
+    const ai = aiOf({ ...env, AI: { run } });
+    expect(ai?.name).toContain('Cloudflare');
+    expect(await read(ai)).toBe('Hel');
+    expect(await read(ai)).toBe('Hello');
+    expect(run.mock.calls[0]?.[0]).toMatch(/^@cf\//);
+    expect(run.mock.calls[0]?.[1]).toMatchObject({ stream: true });
+  });
+
+  it('gives way to a key, and an answer that stops early is an error', async () => {
+    const run = vi
+      .fn()
+      .mockResolvedValue(stream({ choices: [{ delta: {}, finish_reason: 'length' }] }));
+    expect(aiOf({ ...env, AI: { run }, AI_KEY: 'k' })?.name).toContain('Anthropic');
+    await expect(read(aiOf({ ...env, AI: { run } }))).rejects.toThrow('stopped early');
+  });
+});

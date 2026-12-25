@@ -23,6 +23,9 @@ function followsRules(doc: Node): boolean {
     }
     if (node.type.name === 'scope') scopes++;
     if (node.type.name === 'video' && !node.attrs.url) isRight = false;
+    if (node.type.name === 'image' && !(node.attrs.file && node.attrs.width && node.attrs.height)) {
+      isRight = false;
+    }
     if (ENTRIES.includes(node.type.name)) items++;
     if (node.type.name === 'scopeItem') {
       const { price, isIncluded, dueOn, isUndated } = node.attrs as ItemAttrs;

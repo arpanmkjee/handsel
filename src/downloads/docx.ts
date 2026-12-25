@@ -3,6 +3,9 @@ import {
   Document,
   ExternalHyperlink,
   HeadingLevel,
+  ImageRun,
+  type IParagraphOptions,
+  type IRunOptions,
   LevelFormat,
   Packer,
   Paragraph,
@@ -16,53 +19,81 @@ import {
 import { itemFacts } from '../customer/document';
 import { choicesIn } from '../documents/missing';
 import { totalOf } from '../documents/scope';
-import type { DocJson, ItemAttrs, OptionAttrs, QuestionAttrs, TaskAttrs } from '../editor/schema';
+import type {
+  DocJson,
+  ImageAttrs,
+  ItemAttrs,
+  OptionAttrs,
+  QuestionAttrs,
+  TaskAttrs,
+} from '../editor/schema';
 import type { CustomerWords } from '../i18n/customer';
+import type { Picture } from '../images/repository';
 import { formatDate } from '../lib/days';
 import { formatPrice } from '../lib/money';
 import type { Answers } from '../sending/answers';
 import type { SentBody } from '../sending/state';
 
 const GREEN = '12382F';
+/** In pixels, between the margins of a page. */
+const PAGE_WIDTH = 600;
 
 const children = (part: DocJson | undefined) => (part?.content ?? []) as DocJson[];
 
-function runs(part: DocJson | undefined): ParagraphChild[] {
-  return children(part).map((child) => {
-    if (child.type === 'hardBreak') return new TextRun({ break: 1 });
-    const marks = child.marks ?? [];
-    const has = (type: string) => marks.some((mark) => mark.type === type);
-    const link = marks.find((mark) => mark.type === 'link')?.attrs?.href;
-    const run = new TextRun({
-      text: child.text ?? '',
-      bold: has('bold'),
-      italics: has('italic'),
-      ...(link ? { style: 'Hyperlink' } : {}),
+/** Makes the small pieces. Word needs the direction on each line and on each word. */
+function piecesFor(isRtl: boolean) {
+  const line = (content: string | IParagraphOptions) => {
+    const options = typeof content === 'string' ? { children: [run(content)] } : content;
+    return new Paragraph(isRtl ? { ...options, bidirectional: true } : options);
+  };
+  const run = (content: string | IRunOptions) => {
+    const options = typeof content === 'string' ? { text: content } : content;
+    return new TextRun(isRtl ? { ...options, rightToLeft: true } : options);
+  };
+  const runs = (part: DocJson | undefined): ParagraphChild[] =>
+    children(part).map((child) => {
+      if (child.type === 'hardBreak') return new TextRun({ break: 1 });
+      const marks = child.marks ?? [];
+      const has = (type: string) => marks.some((mark) => mark.type === type);
+      const link = marks.find((mark) => mark.type === 'link')?.attrs?.href;
+      const words = run({
+        text: child.text ?? '',
+        bold: has('bold'),
+        italics: has('italic'),
+        ...(link ? { style: 'Hyperlink' } : {}),
+      });
+      return link ? new ExternalHyperlink({ link, children: [words] }) : words;
     });
-    return link ? new ExternalHyperlink({ link, children: [run] }) : run;
-  });
+  const cell = (content: Paragraph[], width: number) =>
+    new TableCell({
+      children: content.length ? content : [line('')],
+      width: { size: width, type: WidthType.PERCENTAGE },
+      margins: { top: 80, bottom: 80, left: 100, right: 100 },
+    });
+  return { line, run, runs, cell };
 }
 
-const cell = (content: Paragraph[], width: number) =>
-  new TableCell({
-    children: content.length ? content : [new Paragraph('')],
-    width: { size: width, type: WidthType.PERCENTAGE },
-    margins: { top: 80, bottom: 80, left: 100, right: 100 },
-  });
+interface Extras {
+  answers?: Answers;
+  pictures?: ReadonlyMap<string, Picture>;
+}
 
 /** A copy for Word. It has the words, the tables and the prices, with a simple layout. */
 export async function toDocx(
   { title, seller, customer, currency, expiresOn, content }: SentBody,
   words: CustomerWords,
-  answers: Answers = {},
+  { answers = {}, pictures = new Map() }: Extras = {},
 ): Promise<ArrayBuffer> {
+  const isRtl = words.locale.startsWith('ar');
+  const { line, run, runs, cell } = piecesFor(isRtl);
   const right = (text: string, bold = false) =>
-    new Paragraph({ alignment: AlignmentType.END, children: [new TextRun({ text, bold })] });
+    line({ alignment: AlignmentType.END, children: [run({ text, bold })] });
   // Each numbered list starts at one again.
   let lists = 0;
 
   const items = (scope: DocJson) =>
     new Table({
+      visuallyRightToLeft: isRtl,
       width: { size: 100, type: WidthType.PERCENTAGE },
       rows: [
         ...children(scope).map((item) => {
@@ -78,23 +109,20 @@ export async function toDocx(
             children: [
               cell(
                 [
-                  new Paragraph({ heading: HeadingLevel.HEADING_3, children: runs(name) }),
-                  ...children(details).map((part) => new Paragraph({ children: runs(part) })),
-                  ...notes.map((note) => new Paragraph(note)),
+                  line({ heading: HeadingLevel.HEADING_3, children: runs(name) }),
+                  ...children(details).map((part) => line({ children: runs(part) })),
+                  ...notes.map((note) => line(note)),
                 ],
                 60,
               ),
-              cell([new Paragraph(date)], 20),
+              cell([line(date)], 20),
               cell([right(price, true)], 20),
             ],
           });
         }),
         new TableRow({
           children: [
-            cell(
-              [new Paragraph({ children: [new TextRun({ text: words.total, bold: true })] })],
-              60,
-            ),
+            cell([line({ children: [run({ text: words.total, bold: true })] })], 60),
             cell([], 20),
             cell([right(formatPrice(totalOf(scope), currency, words.locale), true)], 20),
           ],
@@ -102,22 +130,21 @@ export async function toDocx(
       ],
     });
 
-  const note = (text: string) =>
-    new Paragraph({ children: [new TextRun({ text, italics: true })] });
-  const entry = (line: DocJson) => [
-    new Paragraph({ heading: HeadingLevel.HEADING_3, children: runs(children(line)[0]) }),
-    ...children(children(line)[1])
+  const note = (text: string) => line({ children: [run({ text, italics: true })] });
+  const entry = (entryLine: DocJson) => [
+    line({ heading: HeadingLevel.HEADING_3, children: runs(children(entryLine)[0]) }),
+    ...children(children(entryLine)[1])
       .filter((inner) => inner.content?.length)
-      .map((inner) => new Paragraph({ children: runs(inner) })),
+      .map((inner) => line({ children: runs(inner) })),
   ];
-  const question = (line: DocJson) => {
-    const { id, choices } = line.attrs as QuestionAttrs;
-    const answer = answers[id]?.split('\n').map((text) => new Paragraph(text));
-    const open = choicesIn(choices).map((choice) => new Paragraph(`☐ ${choice}`));
-    return [...entry(line), ...(answer ?? open), new Paragraph('')];
+  const question = (entryLine: DocJson) => {
+    const { id, choices } = entryLine.attrs as QuestionAttrs;
+    const answer = answers[id]?.split('\n').map((text) => line(text));
+    const open = choicesIn(choices).map((choice) => line(`☐ ${choice}`));
+    return [...entry(entryLine), ...(answer ?? open), line('')];
   };
-  const option = (line: DocJson, isChosen: boolean) => {
-    const { price, checkedOn, link, effort, account, limits } = line.attrs as OptionAttrs;
+  const option = (entryLine: DocJson, isChosen: boolean) => {
+    const { price, checkedOn, link, effort, account, limits } = entryLine.attrs as OptionAttrs;
     const cost = price === null ? words.noPrice : formatPrice(price, currency, words.locale);
     const facts = [
       price === null ? cost : `${cost} ${words.eachMonth}`,
@@ -128,20 +155,20 @@ export async function toDocx(
       limits && `${words.limits}: ${limits}`,
     ].filter(Boolean) as string[];
     return [
-      ...entry(line),
-      ...facts.map((fact) => new Paragraph(fact)),
+      ...entry(entryLine),
+      ...facts.map((fact) => line(fact)),
       ...(isChosen ? [note(words.chosen)] : []),
-      new Paragraph(''),
+      line(''),
     ];
   };
-  const task = (line: DocJson) => {
-    const { id, owner, dueOn } = line.attrs as TaskAttrs;
+  const task = (entryLine: DocJson) => {
+    const { id, owner, dueOn } = entryLine.attrs as TaskAttrs;
     const facts = [
       owner === 'customer' ? customer : seller,
       dueOn && words.readyBy(formatDate(dueOn, words.locale)),
       answers[id] === 'yes' && words.done,
     ];
-    return [...entry(line), new Paragraph(facts.filter(Boolean).join(' · ')), new Paragraph('')];
+    return [...entry(entryLine), line(facts.filter(Boolean).join(' · ')), line('')];
   };
 
   const blocks = (part: DocJson, list?: { reference: string; instance: number }, level = 0) => {
@@ -150,10 +177,10 @@ export async function toDocx(
     for (const child of children(part)) {
       if (child.type === 'heading') {
         const heading = child.attrs?.level === 3 ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_1;
-        found.push(new Paragraph({ heading, children: runs(child) }));
+        found.push(line({ heading, children: runs(child) }));
       } else if (child.type === 'paragraph') {
         found.push(
-          new Paragraph({
+          line({
             children: runs(child),
             spacing: { after: list ? 40 : 160 },
             ...(numbering ? { numbering } : {}),
@@ -166,22 +193,37 @@ export async function toDocx(
           found.push(...blocks(entry, { reference, instance: lists }, list ? level + 1 : 0));
         }
       } else if (child.type === 'scope') {
-        found.push(items(child), new Paragraph(''));
+        found.push(items(child), line(''));
       } else if (child.type === 'questions') {
         found.push(...children(child).flatMap(question));
       } else if (child.type === 'options') {
         const chosen = answers[child.attrs?.id];
-        found.push(...children(child).flatMap((line) => option(line, line.attrs?.id === chosen)));
+        found.push(...children(child).flatMap((one) => option(one, one.attrs?.id === chosen)));
       } else if (child.type === 'checklist') {
         found.push(...children(child).flatMap(task));
+      } else if (child.type === 'image') {
+        const { file, alt, width, height } = child.attrs as ImageAttrs;
+        const picture = pictures.get(file);
+        if (!picture) continue;
+        const scale = Math.min(1, PAGE_WIDTH / width);
+        const image = new ImageRun({
+          type: picture.type === 'image/png' ? 'png' : 'jpg',
+          data: picture.bytes,
+          transformation: {
+            width: Math.round(width * scale),
+            height: Math.round(height * scale),
+          },
+          altText: { name: alt, title: alt, description: alt },
+        });
+        found.push(line({ children: [image], spacing: { after: 160 } }));
       } else if (child.type === 'video') {
         const link = String(child.attrs?.url);
         found.push(
-          new Paragraph({
+          line({
             children: [
               new ExternalHyperlink({
                 link,
-                children: [new TextRun({ text: `${words.watch}: ${link}`, style: 'Hyperlink' })],
+                children: [run({ text: `${words.watch}: ${link}`, style: 'Hyperlink' })],
               }),
             ],
           }),
@@ -207,7 +249,7 @@ export async function toDocx(
     creator: seller,
     styles: {
       default: {
-        document: { run: { font: 'Calibri', size: 22 } },
+        document: { run: { font: isRtl ? 'Arial' : 'Calibri', size: 22 } },
         title: { run: { size: 52, color: GREEN }, paragraph: { spacing: { after: 80 } } },
         heading1: {
           run: { size: 34, color: GREEN },
@@ -229,10 +271,10 @@ export async function toDocx(
     sections: [
       {
         children: [
-          new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(title)] }),
-          new Paragraph(`${seller} ${words.forCustomer} ${customer}`),
-          ...(expiresOn ? [new Paragraph(words.expires(formatDate(expiresOn, words.locale)))] : []),
-          new Paragraph(''),
+          line({ heading: HeadingLevel.TITLE, children: [run(title)] }),
+          line(`${seller} ${words.forCustomer} ${customer}`),
+          ...(expiresOn ? [line(words.expires(formatDate(expiresOn, words.locale)))] : []),
+          line(''),
           ...blocks(content),
         ],
       },

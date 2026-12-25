@@ -10,7 +10,7 @@
 ## What works now
 
 - Sign in with one access key, and create a project that starts with a proposal.
-- Write on the page itself: text, lists, video links, and items with a price and a date.
+- Write on the page itself: text, lists, pictures, video links, and items with a price and a date.
 - Your text saves by itself. It stays in the browser when the connection fails, and a second tab never overwrites newer text.
 - Paste from Word and Google Docs without their colors and fonts. The tests use made-up examples. Copies from the real programs are still to be tested.
 - Paste the text of a call, and the AI writes a first draft into the empty sections. Each line shows the words of the call that it comes from. A line without a true source says "Check this". The AI never writes a price, a date or an effort. This is optional.
@@ -21,14 +21,16 @@
 - See what is missing before you can send.
 - Send a version. Each person gets their own link, and you send it from your own mailbox. The text of a sent version never changes.
 - The customer opens one page without an account. They comment on a line, see what changed, and agree with their name. This page works without scripts.
+- Choose the language of the customer’s page: English, German or Arabic. An AI wrote the German and Arabic texts, and **no native speaker has read them yet**.
+- Ask for a code from an email before an agreement. This is optional.
 - Save a document as a PDF with the print window of your browser, or download a copy for Word.
-- Get an email about each comment and agreement. This is optional and needs a free [Resend](https://resend.com) key.
+- Get an email about each comment and agreement. This is optional.
 
 ## Keys
 
 | Key | What it does |
 | --- | --- |
-| `/` | Adds a heading, list, item, question, option, checklist or video |
+| `/` | Adds a heading, list, item, question, option, checklist, picture or video |
 | `Enter` | Goes from the title of an item to its details, and then to a new item |
 | `Alt` + `↑` or `↓` | Moves the line |
 | `Ctrl` or `Cmd` + `K` | Makes a link from the selected text |
@@ -49,6 +51,18 @@ Open the address that the last command shows. The access key is in `.dev.vars`.
 
 To run the tests: `npm run check`, and `npm run test:browser` after `npx playwright install chromium`.
 
+## Emails are optional
+
+Handsel never sends your documents. It can tell you about news, and it can send a code to your customer. Both need a key from [Resend](https://resend.com) and a domain that you own. Add these to `.dev.vars`, or as secrets of your Worker:
+
+| Name | What it is |
+| --- | --- |
+| `RESEND_API_KEY` | Your key from Resend |
+| `EMAIL_FROM` | The sender, with your domain, such as `Northlight <hello@northlight.example>` |
+| `FREELANCER_EMAIL` | Where the news about comments and agreements goes |
+
+Then turn on the code on the page of a project. A code works for 15 minutes and five tries. **Nobody has tested this with a real Resend account yet.**
+
 ## The AI is optional
 
 Handsel works without an AI. To use one, add these to `.dev.vars`, or as secrets of your Worker:
@@ -58,6 +72,8 @@ Handsel works without an AI. To use one, add these to `.dev.vars`, or as secrets
 | `AI_KEY` | A key from [Anthropic](https://platform.claude.com), or from the service in `AI_ADDRESS` |
 | `AI_ADDRESS` | Optional. The address of a service that works like OpenAI, also one on your own computer |
 | `AI_MODEL` | Optional with Anthropic. The name of the model |
+
+**Without a key:** Cloudflare has its own AI with a [free amount for each day](https://developers.cloudflare.com/workers-ai/platform/pricing/). Remove the `//` before `"ai"` in `wrangler.jsonc`. Handsel then uses a small open model, or the one in `AI_MODEL`. Read [how Cloudflare uses data](https://developers.cloudflare.com/workers-ai/platform/data-usage/) first. It works only on Cloudflare or when you are signed in to it. **Nobody has tested it with the real AI yet.**
 
 - The text of a call goes only to the service that you choose, and only when you press the button. The page names the service first.
 - Anthropic keeps texts for 30 days with the model that Handsel uses by default. Tell your customer before you send the text of a call to an AI.

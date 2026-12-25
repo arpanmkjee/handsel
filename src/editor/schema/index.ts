@@ -5,7 +5,9 @@ export { isSafeLink } from './links';
 export {
   ENTRIES,
   ENTRY_OF,
+  type ImageAttrs,
   type ItemAttrs,
+  MAX_ALT,
   type OptionAttrs,
   OWNERS,
   QUESTION_KINDS,

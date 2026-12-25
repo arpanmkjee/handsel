@@ -9,6 +9,7 @@ import { customerRoutes } from './customer/routes';
 import { documentRoutes } from './documents/routes';
 import type { AppEnv } from './env';
 import { en } from './i18n/en';
+import { imageRoutes } from './images/routes';
 import { isLocal, secretProblems } from './lib/settings';
 import { brandRoutes } from './library/brand';
 import { libraryRoutes } from './library/routes';
@@ -41,7 +42,8 @@ app.use(
 );
 app.use(async (c, next) => {
   await next();
-  c.header('Cache-Control', 'private, no-store');
+  // Only pictures set their own.
+  if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'private, no-store');
 });
 // A live site with the example key is open to everyone, so it stays closed.
 app.use(async (c, next) => {
@@ -82,3 +84,4 @@ app.route('/', documentRoutes);
 app.route('/', sendingRoutes);
 app.route('/', aiRoutes);
 app.route('/', libraryRoutes);
+app.route('/', imageRoutes);
