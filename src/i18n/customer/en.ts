@@ -91,6 +91,7 @@ export const en = {
   wrote: (name: string) => `${name} wrote`,
   replied: (seller: string) => `${seller} replied`,
   willChange: (seller: string) => `${seller} will change this`,
+  hasChanged: (seller: string) => `${seller} changed this`,
   oldLine: 'About a line that is not here any more',
   included: 'Included',
   noDate: 'No date',

@@ -8,6 +8,8 @@ const t = en.editor.comments;
 export function createComments(all: Comment[], sentNumber: number) {
   const listeners: (() => void)[] = [];
 
+  const isPromised = (one: Comment) => one.result === 'accepted' && isBlocking(one, sentNumber);
+
   async function reply(comment: Comment, text: string, result: Result): Promise<boolean> {
     try {
       const response = await fetch(`/comments/${comment.id}/reply`, {
@@ -58,7 +60,7 @@ export function createComments(all: Comment[], sentNumber: number) {
   return {
     open: () => all.filter(({ result }) => result === null),
     /** Changes that the freelancer promised and did not send yet. */
-    promised: () => all.filter((one) => one.result === 'accepted' && isBlocking(one, sentNumber)),
+    promised: () => all.filter(isPromised),
     about: (lineIds: string[]) => all.filter(({ lineId }) => lineIds.includes(lineId)),
     onChange: (listener: () => void) => listeners.push(listener),
     show(comment: Comment, extra: Node[] = []): HTMLElement {
@@ -75,7 +77,7 @@ export function createComments(all: Comment[], sentNumber: number) {
               make(
                 'p',
                 {},
-                make('strong', { textContent: result === 'accepted' ? t.promised : t.mine }),
+                make('strong', { textContent: isPromised(comment) ? t.promised : t.mine }),
               ),
               make('p', { textContent: answer ?? '' }),
             ]

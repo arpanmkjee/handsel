@@ -89,6 +89,7 @@ export const de: CustomerWords = {
   wrote: (name) => `${name} schreibt`,
   replied: (seller) => `${seller} antwortet`,
   willChange: (seller) => `${seller} ändert das`,
+  hasChanged: (seller) => `${seller} hat das geändert`,
   oldLine: 'Zu einer Zeile, die es nicht mehr gibt',
   included: 'Inklusive',
   noDate: 'Kein Datum',

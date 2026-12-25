@@ -87,6 +87,7 @@ for (const isPhone of [false, true]) {
     );
     await customer.getByRole('link', { name: 'Show what changed' }).click();
     await expect(customer.locator('del')).toContainText('€300');
+    await expect(customer.getByText('Northlight Studio changed this')).toBeVisible();
     await customer.getByLabel('Your full name').fill('Lina Berg');
     await customer.getByRole('button', { name: 'Agree and sign' }).click();
     await expect(customer.getByText('Lina Berg agreed to version 2')).toBeVisible();

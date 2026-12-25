@@ -92,6 +92,7 @@ export const ar: CustomerWords = {
   wrote: (name) => `تعليق من ${name}`,
   replied: (seller) => `رد من ${seller}`,
   willChange: (seller) => `سيتم التعديل من قِبل ${seller}`,
+  hasChanged: (seller) => `تم التعديل من قِبل ${seller}`,
   oldLine: 'عن سطر لم يعد موجودًا هنا',
   included: 'مشمول',
   noDate: 'بدون تاريخ',

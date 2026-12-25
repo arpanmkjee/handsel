@@ -112,28 +112,43 @@ function sentenceOf(sent: Sent[], words: CustomerWords, seller: string, today: s
   return `${words.withdrawn}.`;
 }
 
+/** What the reply means now. A new version keeps a promise only when the line is different. */
+function replyTitle(comment: Comment, { versions }: Thread, words: CustomerWords, seller: string) {
+  const [newest] = versions;
+  const before = versions.find(({ number }) => number === comment.repliedVersion);
+  if (comment.result !== 'accepted' || !newest || !before) return words.replied(seller);
+  if (isBlocking(comment, newest.number)) return words.willChange(seller);
+  const { lines, removed } = compare(before.body.content, newest.body.content);
+  const isDifferent =
+    lines.has(comment.lineId) || removed.some(({ attrs }) => attrs?.id === comment.lineId);
+  return isDifferent ? words.hasChanged(seller) : words.replied(seller);
+}
+
 interface CommentsProps {
   comments: Comment[];
+  thread: Thread;
   words: CustomerWords;
   seller: string;
 }
 
-const Comments = ({ comments, words, seller }: CommentsProps) => (
+const Comments = ({ comments, thread, words, seller }: CommentsProps) => (
   <>
-    {comments.map(({ personName, wantsChange, body, reply, result }) => (
+    {comments.map((comment) => (
       <div class="said">
         <p>
-          <strong>{wantsChange ? words.wantedChange(personName) : words.wrote(personName)}</strong>
+          <strong>
+            {comment.wantsChange
+              ? words.wantedChange(comment.personName)
+              : words.wrote(comment.personName)}
+          </strong>
         </p>
-        <p class="said-words">{body}</p>
-        {result && (
+        <p class="said-words">{comment.body}</p>
+        {comment.result && (
           <>
             <p>
-              <strong>
-                {result === 'accepted' ? words.willChange(seller) : words.replied(seller)}
-              </strong>
+              <strong>{replyTitle(comment, thread, words, seller)}</strong>
             </p>
-            <p class="said-words">{reply}</p>
+            <p class="said-words">{comment.reply}</p>
           </>
         )}
       </div>
@@ -377,6 +392,7 @@ const SentDocument = (props: ActionProps & { isOnly: boolean }) => {
             <>
               <Comments
                 comments={thread.comments.filter(({ lineId }) => lineId === line.attrs?.id)}
+                thread={thread}
                 words={words}
                 seller={seller}
               />
@@ -389,7 +405,7 @@ const SentDocument = (props: ActionProps & { isOnly: boolean }) => {
         {orphans.length > 0 && (
           <section class="removed">
             <h3>{words.oldLine}</h3>
-            <Comments comments={orphans} words={words} seller={seller} />
+            <Comments comments={orphans} thread={thread} words={words} seller={seller} />
           </section>
         )}
       </div>

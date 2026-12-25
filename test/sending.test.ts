@@ -16,7 +16,7 @@ import {
   sendVersion,
 } from '../src/sending/repository';
 import { type State, stateOf } from '../src/sending/state';
-import { withItem } from './documents';
+import { doc, paragraph, withItem } from './documents';
 import { Browser, signIn } from './helpers';
 
 const FUTURE = '2099-01-01';
@@ -184,6 +184,27 @@ describe('an agreement', () => {
     expect(await sign()).toBe(false);
     expect(await send()).toBe(true);
     expect(await sign()).toBe(true);
+  });
+
+  it('says that a promised line changed only when it did', async () => {
+    await send();
+    await comment(true);
+    const [asked] = (await read()).thread.comments;
+    const page = async () => (await new Browser().get(await address())).text();
+    await replyTo(env.DB, asked?.id ?? '', 'Yes', 'accepted');
+    expect(await page()).toContain('Northlight Studio will change this');
+    await send();
+    expect(await page()).toContain('Northlight Studio replied');
+    await write(withItem({ price: 700 }));
+    await send();
+    expect(await page()).toContain('Northlight Studio changed this');
+    expect(await page()).not.toContain('will change this');
+    // It stays true when a later version changes something else.
+    await send();
+    expect(await page()).toContain('Northlight Studio changed this');
+    await write(doc(paragraph('p1')));
+    await send();
+    expect(await page()).toContain('Northlight Studio changed this');
   });
 
   it('is possible after a "no" to the change, and with a normal comment', async () => {
