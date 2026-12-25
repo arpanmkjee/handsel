@@ -1,0 +1,186 @@
+import { Editor } from '@tiptap/core';
+import type { OpenDocument } from '../../documents/document';
+import { plainText } from '../../documents/text';
+import { en } from '../../i18n/en';
+import { createSaver, type SaveBody, type SaveResult, type SaveState } from '../save';
+import { type DocJson, extensions } from '../schema';
+import { showChoice } from './choice';
+import { copiesOf } from './copies';
+import { byId, make } from './dom';
+import { addFormatBar, linkKey } from './format';
+import { ItemView } from './item-view';
+import { ItemKeys } from './keys';
+import { findScope } from './lines';
+import { addMissing } from './missing';
+import { moneyIn } from './money';
+import { MoveKeys } from './move';
+import { Paste } from './paste';
+import { Hints } from './placeholders';
+import { ScopeView } from './scope-view';
+import { addSide } from './side';
+import { insertsWith, slashWith } from './slash';
+
+const t = en.editor;
+const start: OpenDocument = JSON.parse(byId('document').textContent ?? '');
+const money = moneyIn(start.currency);
+const copies = copiesOf(start.id);
+const titleField = byId<HTMLTextAreaElement>('title');
+const state = byId('state');
+const undo = byId<HTMLButtonElement>('undo');
+
+/** The items of the project, also after somebody removes the scope part from the page. */
+let projectScope = start.scope;
+
+async function send(body: SaveBody): Promise<SaveResult> {
+  let response: Response;
+  try {
+    response = await fetch(`/documents/${start.id}/save`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (response.ok) return await response.json();
+    if (response.status === 409) return { conflict: await response.json() };
+  } catch {
+    return 'offline';
+  }
+  if (response.status === 401) return 'signed-out';
+  return response.status === 422 || response.status === 404 ? 'refused' : 'offline';
+}
+
+const views: Record<string, object> = {
+  scopeItem: {
+    addNodeView:
+      () =>
+      ({
+        node,
+        editor,
+        getPos,
+      }: {
+        node: never;
+        editor: Editor;
+        getPos: () => number | undefined;
+      }) =>
+        new ItemView(node, editor, getPos, money),
+  },
+  scope: {
+    addNodeView:
+      () =>
+      ({
+        node,
+        editor,
+        getPos,
+      }: {
+        node: never;
+        editor: Editor;
+        getPos: () => number | undefined;
+      }) =>
+        new ScopeView(node, editor, getPos, money),
+  },
+};
+
+const editor = new Editor({
+  element: byId('text'),
+  injectCSS: false,
+  extensions: [
+    ...extensions.map((extension) => {
+      const view = views[extension.name];
+      return view ? extension.extend(view) : extension;
+    }),
+    ItemKeys,
+    MoveKeys,
+    Hints,
+    Paste,
+    slashWith(insertsWith(() => projectScope)),
+  ],
+  content: start.content,
+  editorProps: {
+    attributes: { 'aria-label': t.text, role: 'textbox', 'aria-multiline': 'true' },
+    handleKeyDown: (_view, event) => linkKey(editor, event),
+  },
+});
+
+const content = () => editor.getJSON() as DocJson;
+const title = () => titleField.value.replace(/\s+/g, ' ').trim();
+const myText = () => plainText(title(), content(), money.format);
+
+function showState(next: SaveState) {
+  state.textContent = t.states[next];
+  if (next === 'signed-out') {
+    state.append(
+      ' ',
+      make('a', { href: '/sign-in', target: '_blank', rel: 'opener', textContent: t.signInAgain }),
+    );
+  }
+  if (next !== 'conflict') return;
+  editor.setEditable(false);
+  titleField.readOnly = true;
+  showChoice({
+    ...t.conflict,
+    mine: myText(),
+    onNewer() {
+      copies.keep(null);
+      location.reload();
+    },
+  });
+}
+
+const saver = createSaver({ from: start, send, keep: copies.keep, onState: showState });
+const changed = () => saver.changed(content(), title());
+
+editor.on('update', () => {
+  const scope = findScope(editor.state);
+  if (scope) projectScope = scope.node.toJSON();
+  undo.disabled = !editor.can().undo();
+  changed();
+});
+undo.addEventListener('click', () => editor.commands.undo());
+
+titleField.addEventListener('input', changed);
+titleField.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  editor.commands.focus('start');
+});
+
+byId('insert').addEventListener('click', () => {
+  const { doc } = editor.state;
+  const isEmptyLine = doc.lastChild?.type.name === 'paragraph' && doc.lastChild.childCount === 0;
+  const chain = editor.chain();
+  if (!isEmptyLine) chain.insertContentAt(doc.content.size, { type: 'paragraph' });
+  chain.focus('end').insertContent('/').scrollIntoView().run();
+});
+
+window.addEventListener('online', () => void saver.flush());
+document.addEventListener('visibilitychange', () => void saver.flush());
+
+addSide(editor);
+addMissing(editor, start.template);
+addFormatBar(editor);
+
+/** Uses text that an earlier page could not save, or lets the person choose. */
+function recover() {
+  const [newest] = copies.left();
+  if (!newest) return;
+  const { key, body } = newest;
+  const isSaved =
+    body.title === start.title && JSON.stringify(body.content) === JSON.stringify(start.content);
+  if (isSaved) return copies.remove(key);
+  if (body.revision === start.revision && body.scopeRevision === start.scopeRevision) {
+    titleField.value = body.title;
+    editor.commands.setContent(body.content);
+    changed();
+    return copies.remove(key);
+  }
+  const box = showChoice({
+    ...t.recovered,
+    mine: plainText(body.title, body.content, money.format),
+    onNewer() {
+      copies.remove(key);
+      box.remove();
+    },
+  });
+}
+recover();
+document.documentElement.dataset.ready = 'true';

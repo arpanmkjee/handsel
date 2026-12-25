@@ -1,0 +1,33 @@
+import { defineConfig, devices } from '@playwright/test';
+import { FREELANCER_STATE, ORIGIN, PORT } from './e2e/settings';
+
+export default defineConfig({
+  testDir: 'e2e',
+  forbidOnly: !!process.env.CI,
+  // No retries: a test that passes only sometimes shows a real problem.
+  retries: 0,
+  fullyParallel: true,
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  use: {
+    baseURL: ORIGIN,
+    // Lets a computer with its own copy of Chromium use that one.
+    launchOptions: { executablePath: process.env.CHROMIUM_PATH },
+  },
+  webServer: {
+    command: 'sh e2e/server.sh',
+    env: { PORT: String(PORT) },
+    url: `${ORIGIN}/sign-in`,
+    timeout: 60_000,
+  },
+  projects: [
+    { name: 'setup', testMatch: 'freelancer.setup.ts' },
+    ...[
+      { name: 'desktop', use: devices['Desktop Chrome'], testIgnore: 'phone.spec.ts' },
+      { name: 'phone', use: devices['Pixel 7'], testMatch: ['phone.spec.ts', 'pages.spec.ts'] },
+    ].map(({ use, ...project }) => ({
+      ...project,
+      dependencies: ['setup'],
+      use: { ...use, storageState: FREELANCER_STATE },
+    })),
+  ],
+});

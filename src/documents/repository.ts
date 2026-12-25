@@ -1,27 +1,7 @@
 import type { DocJson } from '../editor/schema';
 import { nowInSeconds } from '../lib/time';
+import type { OpenDocument, Revisions, SaveInput } from './document';
 import { joinScope, splitScope } from './scope';
-
-/** Which text a change started from. */
-export interface Revisions {
-  revision: number;
-  /** The scope is on the project, so another document can change it. */
-  scopeRevision: number;
-}
-
-export interface OpenDocument extends Revisions {
-  id: string;
-  template: string;
-  title: string;
-  customer: string;
-  currency: string;
-  content: DocJson;
-}
-
-export interface SaveInput extends Revisions {
-  title: string;
-  content: DocJson;
-}
 
 export async function openDocument(db: D1Database, id: string): Promise<OpenDocument | null> {
   const row = await db
@@ -32,14 +12,12 @@ export async function openDocument(db: D1Database, id: string): Promise<OpenDocu
        WHERE documents.id = ?`,
     )
     .bind(id)
-    .first<Omit<OpenDocument, 'content'> & { draft: string; scope: string }>();
+    .first<Omit<OpenDocument, 'content' | 'scope'> & { draft: string; scope: string }>();
   if (!row) return null;
-  const { draft, scope, ...document } = row;
-  return { ...document, content: joinScope(JSON.parse(draft), JSON.parse(scope)) };
+  const { draft, ...document } = row;
+  const scope = JSON.parse(row.scope) as DocJson;
+  return { ...document, scope, content: joinScope(JSON.parse(draft), scope) };
 }
-
-export const documentExists = async (db: D1Database, id: string): Promise<boolean> =>
-  (await db.prepare('SELECT 1 FROM documents WHERE id = ?').bind(id).first()) !== null;
 
 /** Saves the text and the scope together, or nothing when one of them is newer. */
 export async function saveDocument(

@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { type OpenDocument, openDocument, saveDocument } from '../src/documents/repository';
+import type { OpenDocument } from '../src/documents/document';
+import { openDocument, saveDocument } from '../src/documents/repository';
 import { joinScope, splitScope } from '../src/documents/scope';
 import { createProject } from '../src/projects/repository';
 import { doc, item, paragraph, scope, withItem } from './documents';

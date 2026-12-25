@@ -5,7 +5,7 @@ export const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'INR', 'AED', 'SAR', 'KWD
 /** In the smallest unit of a currency. */
 export const MAX_PRICE = 1_000_000_000;
 
-const decimalsOf = (currency: string): number =>
+export const decimalsOf = (currency: string): number =>
   new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
     .maximumFractionDigits ?? 2;
 

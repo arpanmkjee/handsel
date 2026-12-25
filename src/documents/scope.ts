@@ -13,3 +13,7 @@ export function splitScope(full: DocJson): { draft: DocJson; scope: DocJson | nu
   const scope = (full.content?.find(isScope) as DocJson | undefined) ?? null;
   return { draft: joinScope(full, { type: 'scope' }), scope };
 }
+
+/** The sum of all prices. Items without a price count as nothing. */
+export const totalOf = (scope: DocJson): number =>
+  (scope.content ?? []).reduce((sum, item) => sum + ((item.attrs?.price as number | null) ?? 0), 0);

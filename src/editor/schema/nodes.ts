@@ -65,7 +65,8 @@ const ItemTitle = Node.create({
   content: 'text*',
   marks: '',
   defining: true,
-  parseHTML: () => [{ tag: '[data-item-title]' }],
+  // Before the rule that makes a heading from each "h3".
+  parseHTML: () => [{ tag: '[data-item-title]', priority: 60 }],
   renderHTML: () => ['h3', { 'data-item-title': '' }, 0],
 });
 
