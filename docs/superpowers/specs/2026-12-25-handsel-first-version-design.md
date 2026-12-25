@@ -143,6 +143,7 @@ This is the one place where Handsel is different from Dayline: the editor needs 
 - **Answers save while the customer writes**, and they can stop and continue later.
 - **“No, thank you”** is a quiet link at the end, with an optional reason.
 - It must work well on a phone, and it prints or saves as a PDF.
+- The freelancer can download each document from the editor as PDF or DOCX. The PDF looks the same as the customer page. The DOCX is a copy for Word: it keeps headings, text, tables and prices, with a simpler layout. Changes in it do not come back to Handsel, and the customer agrees only on the Handsel page.
 
 **Target (proposed):** a person who sees the page for the first time can say what it is, what it costs and what to do next within 10 seconds.
 
@@ -187,7 +188,7 @@ Handsel stops the send if a scope item has no price or date, unless it is marked
 
 ### Private data
 
-Transcripts, notes and source words are deleted 30 days after the project is agreed or closed. The freelancer can delete them earlier. Source words never appear on the customer page, in its HTML or in print.
+Transcripts, notes and source words are deleted 30 days after the project is agreed or closed. The freelancer can delete them earlier. Source words never appear on the customer page, in its HTML, in print or in a downloaded file.
 
 ## Look
 
@@ -227,7 +228,7 @@ The content of a document is one structured text in which each line has a fixed 
 1. Make one real project by hand from a transcript, to learn what the parts must hold. Try Quote and Sign with it, to learn from it.
 2. Agree on the theme, then make a clickable design of the editor and the customer page.
 3. Build the editor first, because it is the main feature and the largest risk.
-4. Build sending, comments, new versions and agreement.
+4. Build sending, comments, new versions, agreement and the PDF and DOCX download.
 5. Build the AI draft with template instructions, sources and questions.
 6. Add options, checklist, custom templates, library and sample.
 7. Add the last group: email codes, German and Arabic pages, images, and Cloudflare’s own AI. Then write the installation command and guide, test with real people, and release.
