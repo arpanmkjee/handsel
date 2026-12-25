@@ -1,4 +1,5 @@
 import { Editor } from '@tiptap/core';
+import { undoDepth } from '@tiptap/pm/history';
 import type { EditorData } from '../../documents/document';
 import { plainText } from '../../documents/text';
 import { en } from '../../i18n/en';
@@ -35,7 +36,7 @@ const state = byId('state');
 const undo = byId<HTMLButtonElement>('undo');
 
 /** The items of the project, also after somebody removes the scope part from the page. */
-let projectScope = start.scope;
+let projectScope = () => start.scope;
 
 async function send(body: SaveBody): Promise<SaveResult> {
   if (start.mode === 'sample') return { ...body, revision: body.revision + 1 };
@@ -56,7 +57,7 @@ async function send(body: SaveBody): Promise<SaveResult> {
   return response.status === 422 || response.status === 404 ? 'refused' : 'offline';
 }
 
-const inserts = insertsWith(() => projectScope, start.mode !== 'sample');
+const inserts = insertsWith(() => projectScope(), start.mode !== 'sample');
 const comments = createComments(start.comments, start.sentNumber);
 const proofs = createProofs(start);
 
@@ -87,7 +88,8 @@ let isSaved = true;
 
 function showState(next: SaveState) {
   isSaved = next === 'saved';
-  state.textContent = t.states[next];
+  // Each letter reports a state, and writing the same words again costs a new layout.
+  if (state.textContent !== t.states[next]) state.textContent = t.states[next];
   if (next === 'signed-out') {
     state.append(
       ' ',
@@ -117,8 +119,8 @@ const changed = () => saver.changed(content(), title());
 
 editor.on('update', () => {
   const scope = findScope(editor.state);
-  if (scope) projectScope = scope.node.toJSON();
-  undo.disabled = !editor.can().undo();
+  if (scope) projectScope = () => scope.node.toJSON() as DocJson;
+  undo.disabled = undoDepth(editor.state) === 0;
   changed();
 });
 undo.addEventListener('click', () => editor.commands.undo());

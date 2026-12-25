@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import type { Node as TextNode } from '@tiptap/pm/model';
+import type { EditorState } from '@tiptap/pm/state';
 import type { EditorData } from '../../documents/document';
 import { en } from '../../i18n/en';
 import { isDate } from '../../lib/dates';
@@ -268,7 +269,9 @@ export function addSide(editor: Editor, { data, comments, proofs, draft }: Parts
     hasStarted = false;
     show();
   };
+  let shownState: EditorState | null = null;
   const show = () => {
+    shownState = editor.state;
     const single = selectedNode(editor.state);
     const image = single?.node.type.name === 'image' ? single : null;
     const item = selectedItem(editor.state) ?? image;
@@ -301,7 +304,9 @@ export function addSide(editor: Editor, { data, comments, proofs, draft }: Parts
     undated.input.checked = attrs.isUndated;
     whoSees.hidden = type !== 'scopeItem' && !image;
     const isOpen = findScope(editor.state)?.node.attrs.showsEffort;
-    whoSees.textContent = image ? en.editor.image.altText : isOpen ? t.open : t.private;
+    const seenBy = image ? en.editor.image.altText : isOpen ? t.open : t.private;
+    // The same words again would cost a new layout for each letter.
+    if (whoSees.textContent !== seenBy) whoSees.textContent = seenBy;
     for (const value of values) {
       value.field.hidden = value.type !== type;
       if (value.type === type) value.show(attrs);
@@ -326,7 +331,10 @@ export function addSide(editor: Editor, { data, comments, proofs, draft }: Parts
   };
   editor.on('focus', start);
   editor.on('selectionUpdate', start);
-  editor.on('update', show);
+  editor.on('update', () => {
+    // A letter also moves the cursor, so this text is often shown already.
+    if (editor.state !== shownState) show();
+  });
   comments.onChange(() => {
     showOpen();
     show();
