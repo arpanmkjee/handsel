@@ -2,8 +2,8 @@ import { nowInSeconds } from './time';
 
 const DAY = 24 * 60 * 60;
 
-/** The date in this time zone, as YYYY-MM-DD. */
-export const dateIn = (timeZone: string, seconds = nowInSeconds()): string =>
+/** The date in this time zone, or else in the one of the computer, as YYYY-MM-DD. */
+export const dateIn = (timeZone: string | undefined, seconds = nowInSeconds()): string =>
   new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',

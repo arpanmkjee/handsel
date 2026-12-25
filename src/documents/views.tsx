@@ -10,13 +10,7 @@ const t = en.editor;
 const pageData = (value: unknown) => raw(JSON.stringify(value).replaceAll('<', '\\u003c'));
 
 /** The frame of the editor. The script in public/editor.js brings it to life. */
-export const EditorPage = ({
-  document,
-  projectId,
-}: {
-  document: EditorData;
-  projectId: string;
-}) => (
+export const EditorPage = ({ document }: { document: EditorData }) => (
   <Document
     title={document.title || en.projects.templates[document.template] || t.title}
     head={
@@ -31,7 +25,7 @@ export const EditorPage = ({
     <header class="top">
       <Logo />
       <p class="top-state">
-        <a href={`/projects/${projectId}`}>
+        <a href={`/projects/${document.projectId}`}>
           <strong>{document.customer}</strong>
         </a>
         <span>
@@ -65,9 +59,14 @@ export const EditorPage = ({
           {document.title}
         </textarea>
         <div id="text" />
-        <button type="button" id="insert" class="button button-quiet">
-          {t.insert.button}
-        </button>
+        <p class="choices paper-end">
+          <button type="button" id="insert" class="button button-quiet">
+            {t.insert.button}
+          </button>
+          <button type="button" id="draft" class="button button-quiet">
+            {t.side.draft}
+          </button>
+        </p>
       </div>
       <aside id="side" aria-label={t.side.label} />
       <p id="announce" role="status" class="visually-hidden" />

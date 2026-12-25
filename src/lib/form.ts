@@ -19,7 +19,13 @@ export async function readFields<Field extends string>(
   c: Context,
   names: readonly Field[],
 ): Promise<Record<Field, string>> {
-  const form = await readForm(c);
+  return fieldsFrom(await readForm(c), names);
+}
+
+export function fieldsFrom<Field extends string>(
+  form: FormData,
+  names: readonly Field[],
+): Record<Field, string> {
   return Object.fromEntries(
     names.map((name) => {
       const value = form.get(name);

@@ -6,4 +6,5 @@ rm -rf "$state"
 mkdir -p "$state"
 npx wrangler d1 migrations apply DB --local --persist-to "$state"
 exec npx wrangler dev --port "$PORT" --persist-to "$state" \
-  --env-file .dev.vars.example >"$state/server.log" 2>&1
+  --env-file .dev.vars.example \
+  --var AI_KEY:pretend --var AI_MODEL:pretend --var "AI_ADDRESS:http://localhost:$AI_PORT/v1" >"$state/server.log" 2>&1

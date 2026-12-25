@@ -84,14 +84,14 @@ test('marks an item as included and without a date', async ({ page }) => {
 test('keeps effort and assumptions beside the page', async ({ page }) => {
   await open(page, scope(item(SHOP)));
   await titlesOf(page).click();
-  const side = page.getByRole('complementary', { name: 'Selected line' });
+  const side = page.getByRole('complementary', { name: 'Beside the page' });
   await expect(side).toContainText('Only you see this.');
-  await side.getByLabel('Effort').fill('5 days');
+  await side.getByLabel('Effort', { exact: true }).fill('5 days');
   await side.getByLabel('Assumptions').fill('Texts are ready.');
   await reload(page);
   await expect(editorOf(page)).not.toContainText('5 days');
   await titlesOf(page).click();
-  await expect(side.getByLabel('Effort')).toHaveValue('5 days');
+  await expect(side.getByLabel('Effort', { exact: true })).toHaveValue('5 days');
   await expect(side.getByLabel('Assumptions')).toHaveValue('Texts are ready.');
 });
 

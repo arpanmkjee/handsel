@@ -22,9 +22,54 @@ export const en = {
     wrongKey: 'This key is not right.',
     tooMany: 'There were too many wrong keys. Try again in one hour.',
   },
-  proposal: {
-    scope: 'What you get',
-    terms: 'Terms',
+  /** The first words of new documents, and what the AI writes in them. */
+  templates: {
+    needs: {
+      title: 'What you told us',
+      instruction:
+        'Describe the customer’s problem in two or three sentences, with their own words. Do not mention our solution.',
+    },
+    scope: {
+      title: 'What you get',
+      instruction:
+        'Write one item for each result that the customer gets. Say what they can do with it, and not how it is made.',
+    },
+    terms: { title: 'Terms' },
+    notIncluded: {
+      title: 'What is not included',
+      instruction:
+        'Write one point for each thing that was discussed and is not part of this work, or that comes later.',
+    },
+    questions: {
+      title: 'A few questions',
+      instruction:
+        'Ask what is still open after the call, and what the freelancer must know before the work starts. Write 5 to 10 questions, the most important first. Do not ask what the customer already answered.',
+    },
+    system: {
+      title: 'How it works',
+      instruction:
+        'Name the parts of the system that were discussed, and say in one sentence what each part does.',
+    },
+    data: {
+      title: 'Your data',
+      instruction:
+        'Say which data the system keeps, where it comes from, and who can see it. Use only what was said.',
+    },
+    security: {
+      title: 'Security',
+      instruction:
+        'Write one point for each rule about access, backups or privacy that was discussed.',
+    },
+    hosting: {
+      title: 'Where it runs',
+      instruction:
+        'Write one option for each hosting service that was discussed, with its limits. Do not write costs.',
+    },
+    start: {
+      title: 'Before we start',
+      instruction:
+        'Write what must be ready before the work starts: access, contact persons, texts and pictures. Never ask for a password. Ask the customer to invite the freelancer to the account.',
+    },
   },
   projects: {
     title: 'Projects',
@@ -43,7 +88,13 @@ export const en = {
     customerField: 'the name of the customer',
     titleField: 'a title',
     personField: 'the name of a person',
-    templates: { proposal: 'Proposal' } as Record<string, string>,
+    templates: {
+      proposal: 'Proposal',
+      questionnaire: 'Questionnaire',
+      scope: 'Scope and estimation',
+      technical: 'Technical document',
+      start: 'Before we start',
+    } as Record<string, string>,
   },
   notices: {
     comment: 'new comment',
@@ -170,6 +221,97 @@ export const en = {
       move: 'Drag to move this item',
       showEffort: 'Show effort and assumptions to the customer',
     },
+    questions: {
+      add: 'Add a question',
+      kind: 'Kind of answer',
+      kinds: {
+        short: 'Short text',
+        long: 'Long text',
+        one: 'One choice',
+        many: 'Several choices',
+      } as Record<string, string>,
+      choices: 'One choice on each line',
+      title: 'What do you want to know?',
+      details: 'Why do you ask? You can leave this empty.',
+    },
+    options: {
+      add: 'Add an option',
+      note: 'Your customer chooses one of these.',
+      price: 'Price for each month',
+      addPrice: 'Add price',
+      eachMonth: 'each month',
+      title: 'Name of the option',
+      details: 'When is this the right choice?',
+      effort: 'Effort to set it up',
+      account: 'Who owns the account',
+      limits: 'Limits',
+      link: 'Link to the price page',
+      wrongLink: 'Write a web address, such as https://example.com/pricing.',
+      checkedOn: 'Price checked on',
+    },
+    checklist: {
+      add: 'Add a point',
+      note: 'Passwords do not belong here. Ask your customer to invite you to the account.',
+      owner: 'Who does it',
+      owners: { customer: 'Customer', freelancer: 'Me' } as Record<string, string>,
+      date: 'Ready by',
+      title: 'What must be ready?',
+      details: 'How is it done?',
+    },
+    draft: {
+      title: 'Start from a call',
+      text: 'Transcript or notes',
+      hint: 'Paste the text of the call. The empty sections fill one after the other, and you can write at the same time.',
+      goesTo: (name: string) => `When you press the button, this text goes to ${name}.`,
+      stays:
+        'Your customer never sees it. Handsel deletes it 30 days after the project is agreed or closed.',
+      write: 'Write the draft',
+      again: 'Fill the empty sections',
+      writing: 'Writing the draft…',
+      noAi: 'To write a draft from a call, add an AI key to your installation. Everything else works without it.',
+      nothing: 'Nothing about this in the call',
+      done: (count: number, checks: number) =>
+        `${count === 1 ? '1 line is' : `${count} lines are`} new. ${checks === 0 ? 'Read them before you send.' : checks === 1 ? 'Check 1 of them.' : `Check ${checks} of them.`}`,
+      none: 'The call has nothing for the empty sections.',
+      failed: 'The AI did not finish. Your text is saved, so you can try again or write by hand.',
+      errors: {
+        long: 'This text is too long. Paste a part of it.',
+        'no-source': 'Paste the text of the call first.',
+        full: 'No section is empty. The AI fills only empty sections and never replaces your words.',
+      } as Record<string, string>,
+      saved: 'Saved texts',
+      kinds: { call: 'Call or notes', answers: 'Answers of the customer' },
+      words: (count: number) => (count === 1 ? '1 word' : `${count} words`),
+      remove: 'Delete',
+      removed: 'The text and its source words are deleted.',
+      instruction: 'Instruction for the AI',
+      instructionText:
+        'What must this section say, and what not? The AI uses it when the section is empty.',
+    },
+    source: {
+      title: 'Words from the source',
+      none: 'No words from a call or an answer belong to this line.',
+      mark: 'No source',
+      check: 'Check this',
+      checkText:
+        'The AI wrote this. It has no words from the source, or it has an amount or a date.',
+      right: 'It is right',
+    },
+    improve: {
+      ways: {
+        shorter: 'Shorter',
+        clearer: 'Clearer',
+        split: 'Make two items',
+      },
+      title: 'A new wording',
+      before: 'Now',
+      after: 'New',
+      accept: 'Use the new words',
+      refuse: 'Keep mine',
+      waiting: 'The AI is writing…',
+      failed: 'The AI had no better words. Your text is unchanged.',
+      changed: 'The text changed in the meantime, so nothing was replaced.',
+    },
     comments: {
       open: 'Open comments',
       go: 'Go to the line',
@@ -186,11 +328,16 @@ export const en = {
       failed: 'The reply was not sent. Try again.',
     },
     side: {
-      label: 'Selected line',
-      hint: 'Select a line',
-      hintText: 'What belongs to the line shows here.',
+      label: 'Beside the page',
+      draft: 'Draft from a call',
       item: 'Item',
       newItem: 'New item',
+      newLine: {
+        question: 'New question',
+        option: 'New option',
+        task: 'New point',
+      } as Record<string, string>,
+      section: 'Section',
       line: 'Text',
       included: 'Included, no extra price',
       undated: 'No date',
@@ -209,6 +356,9 @@ export const en = {
       heading: 'Heading',
       list: 'List',
       scope: 'Scope and estimation',
+      questions: 'Questions',
+      options: 'Options to choose from',
+      checklist: 'Checklist',
       item: 'Item',
       video: 'Video link',
     },

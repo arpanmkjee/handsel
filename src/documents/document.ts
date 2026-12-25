@@ -1,3 +1,4 @@
+import type { SourceNote } from '../ai/events';
 import type { DocJson } from '../editor/schema';
 import type { Comment, State } from '../sending/state';
 import type { Action } from './actions';
@@ -11,6 +12,7 @@ export interface Revisions {
 
 export interface OpenDocument extends Revisions {
   id: string;
+  projectId: string;
   template: string;
   action: Action;
   title: string;
@@ -29,6 +31,11 @@ export interface EditorData extends OpenDocument {
   /** True when the draft is still the text that the customer has. */
   isSent: boolean;
   comments: Comment[];
+  sources: SourceNote[];
+  /** The words that prove a line, by the id of the line. */
+  quotes: Record<string, string[]>;
+  /** The name of the AI service, or null without a key. */
+  ai: string | null;
 }
 
 export interface SaveInput extends Revisions {

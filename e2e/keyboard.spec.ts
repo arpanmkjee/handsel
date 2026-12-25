@@ -20,7 +20,15 @@ test('opens a list with "/", which gets shorter while typing', async ({ page }) 
   await open(page, paragraph());
   await editorOf(page).locator('p').click();
   await page.keyboard.type('/');
-  await expect(options(page)).toHaveText(['Heading', 'List', 'Scope and estimation', 'Video link']);
+  await expect(options(page)).toHaveText([
+    'Heading',
+    'List',
+    'Scope and estimation',
+    'Questions',
+    'Options to choose from',
+    'Checklist',
+    'Video link',
+  ]);
   await expect(editorOf(page)).toHaveAttribute('aria-activedescendant', 'insert-heading');
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('option', { selected: true })).toHaveText('List');
@@ -36,7 +44,7 @@ test('closes the list with Escape and keeps the "/"', async ({ page }) => {
   await open(page, paragraph());
   await editorOf(page).locator('p').click();
   await page.keyboard.type('/');
-  await expect(options(page)).toHaveCount(4);
+  await expect(options(page)).toHaveCount(7);
   await page.keyboard.press('Escape');
   await expect(options(page)).toHaveCount(0);
   await expect(editorOf(page)).toContainText('/');

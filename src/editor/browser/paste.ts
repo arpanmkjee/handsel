@@ -1,6 +1,7 @@
 import { type Editor, Extension } from '@tiptap/core';
 import { Fragment, type Node, Slice } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
+import { ENTRIES } from '../schema';
 import { findScope, selectedItem } from './lines';
 
 const rename = (element: Element, tag: string) => {
@@ -93,9 +94,10 @@ function handlePaste(editor: Editor, slice: Slice): boolean {
   const { state, view, schema } = editor;
   const { tr } = state;
   const item = selectedItem(state);
-  const pastedItems = nodesIn(slice, (node) => node.type.name === 'scopeItem');
+  const pastedItems = nodesIn(slice, (node) => ENTRIES.includes(node.type.name));
+  const isSameKind = pastedItems.every(({ type }) => type === item?.node.type);
 
-  if (item && pastedItems.length > 0) {
+  if (item && pastedItems.length > 0 && isSameKind) {
     view.dispatch(tr.insert(item.position + item.node.nodeSize, pastedItems).scrollIntoView());
     return true;
   }
@@ -113,7 +115,8 @@ function handlePaste(editor: Editor, slice: Slice): boolean {
     return true;
   }
   // One document has one scope, so items become text when they are pasted beside it.
-  const isBesideScope = pastedItems.length > 0 && findScope(state) !== null;
+  const isBesideScope =
+    pastedItems.some(({ type }) => type.name === 'scopeItem') && findScope(state) !== null;
   const hasOnlyParagraphs = lines.every((line) => line.type.name === 'paragraph');
   const hasLists = nodesIn(slice, (node) => node.type.name === 'listItem').length > 0;
   const mustFlatten = item && (!hasOnlyParagraphs || hasLists);

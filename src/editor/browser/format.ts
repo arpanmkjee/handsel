@@ -1,8 +1,12 @@
 import type { Editor } from '@tiptap/core';
+import type { Way } from '../../ai/events';
+import type { EditorData } from '../../documents/document';
 import { en } from '../../i18n/en';
 import { isSafeLink } from '../schema';
 import { ask } from './ask';
 import { button, make } from './dom';
+import { improve } from './improve';
+import { selectedItem } from './lines';
 
 const t = en.editor.format;
 
@@ -39,16 +43,21 @@ async function askLink(editor: Editor) {
 }
 
 /** The buttons for selected text. They show only while text is selected. */
-export function addFormatBar(editor: Editor) {
+export function addFormatBar(editor: Editor, { id, ai }: Pick<EditorData, 'id' | 'ai'>) {
   const marks = {
     bold: button(t.bold, 'format-button', () => editor.chain().focus().toggleBold().run()),
     italic: button(t.italic, 'format-button', () => editor.chain().focus().toggleItalic().run()),
     link: button(t.link, 'format-button', () => void askLink(editor)),
   };
+  const way = (name: Way) =>
+    button(en.editor.improve.ways[name], 'format-button', () => void improve(editor, id, name));
+  const ways = { shorter: way('shorter'), clearer: way('clearer') };
+  const two = way('split');
   const bar = make(
     'div',
     { className: 'format-bar', role: 'toolbar', ariaLabel: t.label, hidden: true },
     ...Object.values(marks),
+    ...(ai ? [...Object.values(ways), two] : []),
   );
   // Without this, a click takes the selection away before the button acts.
   bar.addEventListener('mousedown', (event) => event.preventDefault());
@@ -66,6 +75,9 @@ export function addFormatBar(editor: Editor) {
       state.doc.textBetween(from, to).trim() !== '';
     bar.hidden = !canFormat || !(view.hasFocus() || bar.contains(document.activeElement));
     if (bar.hidden) return;
+    // Several lines would become one, so the AI changes only one at a time.
+    for (const control of Object.values(ways)) control.hidden = !$from.sameParent($to);
+    two.hidden = selectedItem(state)?.node.type.name !== 'scopeItem';
     for (const [name, control] of Object.entries(marks)) {
       control.ariaPressed = String(editor.isActive(name));
     }

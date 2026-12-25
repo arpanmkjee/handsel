@@ -1,13 +1,16 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
+import { addSource } from '../ai/sources';
+import { needsName } from '../documents/actions';
 import type { AppEnv } from '../env';
 import { customerWords } from '../i18n/customer';
 import { en } from '../i18n/en';
 import { dateIn } from '../lib/days';
 import { tellFreelancer } from '../lib/email';
-import { readFields } from '../lib/form';
+import { fieldsFrom, readForm } from '../lib/form';
 import { isRightToken, personIdIn } from '../lib/personal-link';
 import { MAX_NAME } from '../projects/form';
+import { answersAsText, openChoice, readAnswers } from '../sending/answers';
 import { linesIn, textOf } from '../sending/compare';
 import {
   addComment,
@@ -17,6 +20,7 @@ import {
   type ProjectThreads,
   readThreads,
   reopenVersion,
+  saveAnswers,
 } from '../sending/repository';
 import type { Thread, Version } from '../sending/state';
 import { MessagePage } from '../ui/layout';
@@ -83,6 +87,7 @@ interface Act extends Visit {
   thread: Thread;
   newest: Version;
   fields: Fields;
+  form: FormData;
 }
 
 /** Each act returns true, a message about a wrong field, or false when the page is old. */
@@ -90,11 +95,15 @@ function onPost(path: string, act: (c: Context<AppEnv>, visit: Act) => Promise<b
   customerRoutes.post(`${PATH}/${path}`, async (c) => {
     const visit = await readVisit(c);
     if (!visit) return wrongLink(c);
-    const fields = await readFields(c, FIELDS);
+    const form = await readForm(c);
+    const fields = fieldsFrom(form, FIELDS);
     const found = findNewest(visit.project, fields.version);
-    const result = found ? await act(c, { ...visit, ...found, fields }) : false;
-    if (typeof result === 'string')
-      return page(c, visit, { text: result, versionId: fields.version });
+    const result = found ? await act(c, { ...visit, ...found, fields, form }) : false;
+    if (typeof result === 'string') {
+      // The answers of this form are saved, so the page must show the newest ones.
+      const now = (await readVisit(c)) ?? visit;
+      return page(c, now, { text: result, versionId: fields.version, name: fields.name });
+    }
     if (!result) {
       const { title, old, back } = words.errors;
       return render(
@@ -137,13 +146,38 @@ onPost('comments', async (c, visit) => {
 });
 
 onPost('agree', async (c, visit) => {
-  const { person, newest, fields } = visit;
-  const { name } = fields;
+  const { person, newest, fields, form, project, thread } = visit;
+  const { action, content, title } = newest.body;
+  const answers = readAnswers(content, form);
+  if (!answers || !(await saveAnswers(c.env.DB, newest.id, person, answers))) return false;
+  const open = openChoice(newest.body, answers);
+  if (open) return words.errors[open];
+  // A full name is for an agreement. For answers, the link already says who it is.
+  const name = needsName(action) ? fields.name : person.name;
   if (name.length < 2 || name.length > MAX_NAME) return words.errors.name;
   const today = dateIn(c.env.TIME_ZONE);
   if (!(await agree(c.env.DB, newest.id, person, name, today))) return false;
-  tell(c, visit, en.notices.done[newest.body.action], `${name} · ${newest.body.title}`);
+  if (action === 'answers') {
+    // The next draft can use the answers, and they are deleted like a call.
+    const text = answersAsText(content, answers);
+    if (text) await addSource(c.env.DB, project.id, 'answers', `${thread.title}\n${text}`).run();
+  }
+  tell(c, visit, en.notices.done[action], `${name} · ${title}`);
   return true;
+});
+
+/** Saves while the customer writes. The page does this with a small script. */
+customerRoutes.post(`${PATH}/answers`, async (c) => {
+  const visit = await readVisit(c);
+  if (!visit) return c.json({ error: 'link' }, 404);
+  const form = await readForm(c);
+  const found = findNewest(visit.project, String(form.get('version')));
+  const only = form.getAll('line').map(String);
+  const answers = found && only.length > 0 && readAnswers(found.newest.body.content, form, only);
+  if (!answers) return c.json({ error: 'wrong' }, 422);
+  return (await saveAnswers(c.env.DB, found.newest.id, visit.person, answers))
+    ? c.json({ ok: true })
+    : c.json({ error: 'old' }, 409);
 });
 
 onPost('decline', async (c, visit) => {

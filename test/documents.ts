@@ -4,7 +4,7 @@ type Json = Record<string, unknown>;
 
 export const paragraph = (id: string, text = 'Text', marks?: Json[]) => ({
   type: 'paragraph',
-  attrs: { id },
+  attrs: { id, needsCheck: false },
   content: [{ type: 'text', text, ...(marks ? { marks } : {}) }],
 });
 
@@ -18,6 +18,7 @@ export const item = (id: string, attrs: Partial<ItemAttrs> & Json = {}, title = 
     isUndated: false,
     effort: '',
     assumptions: '',
+    needsCheck: false,
     ...attrs,
   },
   content: [

@@ -11,6 +11,12 @@ export interface Bindings {
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
   FREELANCER_EMAIL?: string;
+  /** Optional. A key for the Claude API, or for the service at AI_ADDRESS. */
+  AI_KEY?: string;
+  /** Optional. The address of a service that works like OpenAI, such as "https://api.example.com/v1". */
+  AI_ADDRESS?: string;
+  /** Optional for Claude, and necessary with AI_ADDRESS. */
+  AI_MODEL?: string;
 }
 
 export interface AppEnv {

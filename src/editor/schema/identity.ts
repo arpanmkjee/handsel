@@ -2,7 +2,18 @@ import { Extension } from '@tiptap/core';
 import { Plugin } from '@tiptap/pm/state';
 
 /** The parts of a document that have a fixed id, for comments, sources and comparison. */
-export const LINES = ['heading', 'paragraph', 'listItem', 'scopeItem', 'video'];
+export const LINES = [
+  'heading',
+  'paragraph',
+  'listItem',
+  'scopeItem',
+  'question',
+  // The answer of the customer belongs to all options together.
+  'options',
+  'option',
+  'task',
+  'video',
+];
 
 export const isLineId = (id: unknown): id is string =>
   typeof id === 'string' && /^[\w-]{1,64}$/.test(id);

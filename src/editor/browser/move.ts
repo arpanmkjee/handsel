@@ -2,9 +2,10 @@ import { type Editor, Extension } from '@tiptap/core';
 import type { ResolvedPos } from '@tiptap/pm/model';
 import { Selection } from '@tiptap/pm/state';
 import { en } from '../../i18n/en';
+import { ENTRIES } from '../schema';
 import { announce } from './dom';
 
-const MOVABLE = ['scopeItem', 'listItem'];
+const MOVABLE = [...ENTRIES, 'listItem'];
 
 /** The depth of what moves: the item, the line of a list, or else the part on the page. */
 function movingDepth($from: ResolvedPos): number {

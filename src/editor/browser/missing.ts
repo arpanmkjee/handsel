@@ -5,9 +5,9 @@ import { en } from '../../i18n/en';
 import type { DocJson } from '../schema';
 import type { Comments } from './comments';
 import { byId } from './dom';
-import { findLine, findScope, selectedItem } from './lines';
+import { findLine, selectedIds } from './lines';
 
-const FIELD = { price: '.item-price', date: 'input[type="date"]' };
+const FIELD = { price: '.item-price', date: 'input[type="date"]', choices: '.item-choices' };
 
 /** The main button. It goes to each missing thing, and then it sends. */
 export function addMissing(
@@ -24,18 +24,18 @@ export function addMissing(
   const goTo = ({ kind, lineId }: Missing) => {
     if (kind === 'comment' && lineId) return side.goTo(lineId);
     if (kind === 'no-items' || !lineId) {
-      const scope = findScope(editor.state);
-      const add = document.querySelector<HTMLElement>('.scope-end button');
-      if (scope && add) add.focus();
-      else byId('insert').focus();
+      const empty = [...document.querySelectorAll('.scope')].find(
+        (part) => !part.querySelector('.item'),
+      );
+      (empty?.querySelector<HTMLElement>('.scope-end button') ?? byId('insert')).focus();
       return;
     }
-    if (kind === 'title') {
+    if (kind === 'title' || kind === 'check') {
       const line = findLine(editor.state, lineId);
       if (line)
         editor
           .chain()
-          .setTextSelection(line.position + 2)
+          .setTextSelection(line.position + (line.node.isTextblock ? 1 : 2))
           .focus()
           .scrollIntoView()
           .run();
@@ -50,13 +50,19 @@ export function addMissing(
   /** Where the person is now in the list of missing things, or -1. */
   const current = () => {
     const focused = document.activeElement;
-    const lineId = selectedItem(editor.state)?.node.attrs.id;
+    const ids: (string | null)[] = selectedIds(editor.state);
     const kind = focused?.matches(FIELD.price)
       ? 'price'
       : focused?.matches(FIELD.date)
         ? 'date'
-        : 'title';
-    return missing.findIndex((one) => one.lineId === lineId && one.kind === kind);
+        : focused?.matches(FIELD.choices)
+          ? 'choices'
+          : 'text';
+    return missing.findIndex(
+      (one) =>
+        ids.includes(one.lineId) &&
+        (one.kind === kind || (kind === 'text' && (one.kind === 'title' || one.kind === 'check'))),
+    );
   };
   const step = (direction: -1 | 1) => {
     const from = current();

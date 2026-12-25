@@ -1,11 +1,14 @@
 import type { Child } from 'hono/jsx';
+import { choicesIn } from '../documents/missing';
 import { totalOf } from '../documents/scope';
-import type { DocJson, ItemAttrs } from '../editor/schema';
+import type { DocJson, ItemAttrs, OptionAttrs, QuestionAttrs, TaskAttrs } from '../editor/schema';
 import type { CustomerWords } from '../i18n/customer';
 import { formatDate } from '../lib/days';
 import { formatPrice } from '../lib/money';
 import { videoIn } from '../lib/video';
+import type { Answers } from '../sending/answers';
 import { type Changes, textOf } from '../sending/compare';
+import { Checklist, Options, Questions } from './answers';
 
 interface DocumentProps {
   content: DocJson;
@@ -16,6 +19,10 @@ interface DocumentProps {
   changes?: Changes | null;
   /** Shows the words of the earlier version too. */
   showsOld?: boolean;
+  seller: string;
+  answers: Answers;
+  /** The id of the form for answers. Null shows them only. */
+  form: string | null;
   /** What stands below a line, such as its comments. */
   below?: (line: DocJson) => Child;
 }
@@ -57,6 +64,7 @@ export function itemFacts(item: DocJson, currency: string, words: CustomerWords)
 
 export const DocumentText = (props: DocumentProps) => {
   const { content, currency, words, prefix, changes, showsOld, below } = props;
+  const { seller, answers, form } = props;
 
   const Tag = ({ line }: { line: DocJson }) => {
     const change = changes?.lines.get(line.attrs?.id);
@@ -75,6 +83,20 @@ export const DocumentText = (props: DocumentProps) => {
     );
   };
   const describe = (line: DocJson) => {
+    if (line.type === 'question') {
+      return [textOf(line), ...choicesIn((line.attrs as QuestionAttrs).choices)].join(' · ');
+    }
+    if (line.type === 'option') {
+      const { price, effort, account, limits } = line.attrs as OptionAttrs;
+      const cost = price === null ? '' : formatPrice(price, currency, words.locale);
+      return [textOf(line), cost, effort, account, limits].filter(Boolean).join(' · ');
+    }
+    if (line.type === 'task') {
+      const { owner, dueOn } = line.attrs as TaskAttrs;
+      const who = owner === 'customer' ? words.you : seller;
+      const date = dueOn ? formatDate(dueOn, words.locale) : '';
+      return [textOf(line), who, date].filter(Boolean).join(' · ');
+    }
     if (line.type !== 'scopeItem') return textOf(line);
     const { date, price } = itemFacts(line, currency, words);
     return [textOf(line), date, price].filter(Boolean).join(' · ');
@@ -85,7 +107,7 @@ export const DocumentText = (props: DocumentProps) => {
   });
 
   const Item = ({ item }: { item: DocJson }) => {
-    const [title, details] = children(item);
+    const [title] = children(item);
     const { date, price } = itemFacts(item, currency, words);
     const { effort, assumptions } = item.attrs as ItemAttrs;
     return (
@@ -94,14 +116,7 @@ export const DocumentText = (props: DocumentProps) => {
           <h3>
             {title && <Inline part={title} />} <Tag line={item} />
           </h3>
-          {details &&
-            children(details)
-              .filter((part) => !isEmpty(part))
-              .map((part) => (
-                <p class="soft">
-                  <Inline part={part} />
-                </p>
-              ))}
+          <Details line={item} />
           {effort && (
             <p class="soft">
               {words.effort}: {effort}
@@ -121,6 +136,38 @@ export const DocumentText = (props: DocumentProps) => {
     );
   };
 
+  const Details = ({ line }: { line: DocJson }) => (
+    <>
+      {children(children(line)[1] ?? { type: 'itemDetails' })
+        .filter((part) => !isEmpty(part))
+        .map((part) => (
+          <p class="soft">
+            <Inline part={part} />
+          </p>
+        ))}
+    </>
+  );
+  const answerProps = {
+    words,
+    answers,
+    form,
+    seller,
+    currency,
+    lineProps,
+    title: (line: DocJson) => (
+      <>
+        <Inline part={children(line)[0] ?? { type: 'itemTitle' }} /> <Tag line={line} />
+      </>
+    ),
+    details: (line: DocJson) => <Details line={line} />,
+    after: (line: DocJson) => (
+      <>
+        <Before line={line} />
+        {below?.(line)}
+      </>
+    ),
+  };
+
   const Part = ({ part }: { part: DocJson }): Child => {
     switch (part.type) {
       case 'scope':
@@ -137,6 +184,12 @@ export const DocumentText = (props: DocumentProps) => {
             </p>
           </div>
         );
+      case 'questions':
+        return <Questions {...answerProps} part={part} />;
+      case 'options':
+        return <Options {...answerProps} part={part} />;
+      case 'checklist':
+        return <Checklist {...answerProps} part={part} />;
       case 'heading': {
         const Heading = part.attrs?.level === 3 ? 'h3' : 'h2';
         return (

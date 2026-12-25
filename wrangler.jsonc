@@ -12,6 +12,7 @@
     "TIME_ZONE": "UTC"
   },
   // Secrets, set with `wrangler secret put`: ACCESS_KEY and AUTH_SECRET.
+  // Optional secrets: AI_KEY, AI_ADDRESS, AI_MODEL, RESEND_API_KEY. See the README.
   "workers_dev": true,
   "preview_urls": false
 }

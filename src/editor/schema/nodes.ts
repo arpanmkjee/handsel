@@ -2,6 +2,7 @@ import { type Attribute, mergeAttributes, Node } from '@tiptap/core';
 import { isDate } from '../../lib/dates';
 import { MAX_PRICE } from '../../lib/money';
 import { videoIn } from '../../lib/video';
+import { isSafeLink } from './links';
 
 export interface ItemAttrs {
   id: string;
@@ -14,17 +15,46 @@ export interface ItemAttrs {
   assumptions: string;
 }
 
+export const QUESTION_KINDS = ['short', 'long', 'one', 'many'] as const;
+
+export interface QuestionAttrs {
+  id: string;
+  kind: (typeof QUESTION_KINDS)[number];
+  /** One choice on each line, for the kinds "one" and "many". */
+  choices: string;
+}
+
+export interface OptionAttrs {
+  id: string;
+  /** The cost for each month, in the smallest unit of the currency. */
+  price: number | null;
+  /** The day on which somebody looked at the price page. */
+  checkedOn: string | null;
+  link: string;
+  effort: string;
+  account: string;
+  limits: string;
+}
+
+export const OWNERS = ['customer', 'freelancer'] as const;
+
+export interface TaskAttrs {
+  id: string;
+  owner: (typeof OWNERS)[number];
+  dueOn: string | null;
+}
+
 export const isPrice = (value: unknown): value is number =>
   Number.isInteger(value) && (value as number) >= 0 && (value as number) <= MAX_PRICE;
 
-const isText = (max: number) => (value: unknown) =>
+export const isText = (max: number) => (value: unknown) =>
   typeof value === 'string' && value.length <= max;
 
 /**
  * An attribute that is checked on the server and that survives copy and paste.
  * Pasted HTML can come from anywhere, so a wrong value becomes the default.
  */
-function attribute<Value extends string | number | boolean | null>(
+export function attribute<Value extends string | number | boolean | null>(
   name: string,
   initial: Value,
   isValid: (value: unknown) => boolean,
@@ -57,9 +87,22 @@ const KEYS: Record<string, string> = {
   'data-assumptions': 'assumptions',
   'data-video': 'url',
   'data-open': 'showsEffort',
+  'data-check': 'needsCheck',
+  'data-instruction': 'instruction',
+  'data-kind': 'kind',
+  'data-choices': 'choices',
+  'data-owner': 'owner',
+  'data-account': 'account',
+  'data-limits': 'limits',
+  'data-price-link': 'link',
+  'data-checked': 'checkedOn',
 };
-const isBoolean = (value: unknown) => typeof value === 'boolean';
-const isTrue = (text: string) => text === 'true';
+export const isBoolean = (value: unknown) => typeof value === 'boolean';
+export const isTrue = (text: string) => text === 'true';
+
+const isDay = (value: unknown) => typeof value === 'string' && isDate(value);
+const isOneOf = (values: readonly string[]) => (value: unknown) => values.includes(value as string);
+const isPriceLink = (value: unknown) => isSafeLink(value) && /^https?:/i.test(value);
 
 const ItemTitle = Node.create({
   name: 'itemTitle',
@@ -88,7 +131,7 @@ export const ScopeItem = Node.create({
   addAttributes: () => ({
     price: attribute('data-price', null, isPrice, Number),
     isIncluded: attribute('data-included', false, isBoolean, isTrue),
-    dueOn: attribute('data-due', null, (value) => typeof value === 'string' && isDate(value)),
+    dueOn: attribute('data-due', null, isDay),
     isUndated: attribute('data-undated', false, isBoolean, isTrue),
     effort: attribute('data-effort', '', isText(200)),
     assumptions: attribute('data-assumptions', '', isText(2000)),
@@ -118,6 +161,64 @@ const Scope = Node.create({
   ],
 });
 
+/** A line with a title and details, such as a question. It lives only in its own part. */
+const entry = (name: string, attributes: Record<string, Partial<Attribute>>) =>
+  Node.create({
+    name,
+    content: 'itemTitle itemDetails',
+    defining: true,
+    isolating: true,
+    draggable: true,
+    addAttributes: () => attributes,
+    parseHTML: () => [{ tag: `[data-${name}]` }],
+    renderHTML: ({ HTMLAttributes }) => [
+      'section',
+      mergeAttributes(HTMLAttributes, { [`data-${name}`]: '' }),
+      0,
+    ],
+  });
+
+const partOf = (name: string, line: string) =>
+  Node.create({
+    name,
+    group: 'part',
+    content: `${line}*`,
+    defining: true,
+    isolating: true,
+    parseHTML: () => [{ tag: `[data-${name}]` }],
+    renderHTML: ({ HTMLAttributes }) => [
+      'div',
+      mergeAttributes(HTMLAttributes, { [`data-${name}`]: '' }),
+      0,
+    ],
+  });
+
+const Question = entry('question', {
+  kind: attribute('data-kind', 'short', isOneOf(QUESTION_KINDS)),
+  choices: attribute('data-choices', '', isText(2000)),
+});
+const Option = entry('option', {
+  price: attribute('data-price', null, isPrice, Number),
+  checkedOn: attribute('data-checked', null, isDay),
+  link: attribute('data-price-link', '', isPriceLink),
+  effort: attribute('data-effort', '', isText(200)),
+  account: attribute('data-account', '', isText(200)),
+  limits: attribute('data-limits', '', isText(2000)),
+});
+const Task = entry('task', {
+  owner: attribute('data-owner', 'customer', isOneOf(OWNERS)),
+  dueOn: attribute('data-due', null, isDay),
+});
+
+/** The line of each part that has lines with a title and details. */
+export const ENTRY_OF: Record<string, string> = {
+  scope: 'scopeItem',
+  questions: 'question',
+  options: 'option',
+  checklist: 'task',
+};
+export const ENTRIES = Object.values(ENTRY_OF);
+
 const isVideoLink = (value: unknown) => typeof value === 'string' && videoIn(value) !== null;
 
 export const Video = Node.create({
@@ -130,4 +231,16 @@ export const Video = Node.create({
   renderHTML: ({ HTMLAttributes, node }) => ['div', HTMLAttributes, node.attrs.url],
 });
 
-export const PARTS = [ItemTitle, ItemDetails, ScopeItem, Scope, Video];
+export const PARTS = [
+  ItemTitle,
+  ItemDetails,
+  ScopeItem,
+  Scope,
+  Question,
+  partOf('questions', 'question'),
+  Option,
+  partOf('options', 'option'),
+  Task,
+  partOf('checklist', 'task'),
+  Video,
+];

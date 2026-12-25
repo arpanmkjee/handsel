@@ -1,5 +1,7 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
+import { aiOf } from '../ai/service';
+import { readProofs } from '../ai/sources';
 import { checkDocument } from '../editor/schema';
 import type { AppEnv } from '../env';
 import { dateIn } from '../lib/days';
@@ -35,12 +37,14 @@ documentRoutes.get(`/documents/${ID}`, async (c) => {
   if (thread.agreement) return c.redirect(`/documents/${id}/preview`, 303);
   const data: EditorData = {
     ...document,
+    ...(await readProofs(c.env.DB, project.id)),
+    ai: aiOf(c.env)?.name ?? null,
     state: stateOf(thread, dateIn(c.env.TIME_ZONE)),
     sentNumber: thread.versions[0]?.number ?? 0,
     isSent: isSent(thread),
     comments: thread.comments,
   };
-  return render(c, <EditorPage document={data} projectId={project.id} />);
+  return render(c, <EditorPage document={data} />);
 });
 
 documentRoutes.post(`/documents/${ID}/save`, async (c) => {

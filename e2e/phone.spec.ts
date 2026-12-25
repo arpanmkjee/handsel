@@ -34,7 +34,7 @@ test('does not cover the selected item with the side area', async ({ page }) => 
   await page.getByRole('button', { name: 'Add an item' }).scrollIntoViewIfNeeded();
   const last = itemsOf(page).nth(7);
   await titlesOf(page).nth(7).tap();
-  const side = page.getByRole('complementary', { name: 'Selected line' });
+  const side = page.getByRole('complementary', { name: 'Beside the page' });
   await expect(async () => {
     const lineBox = await last.boundingBox();
     const sideBox = await side.boundingBox();

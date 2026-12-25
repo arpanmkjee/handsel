@@ -1,7 +1,9 @@
 import type { Child } from 'hono/jsx';
+import { needsName } from '../documents/actions';
 import type { DocJson } from '../editor/schema';
 import type { CustomerWords } from '../i18n/customer';
 import { dateIn, formatDate } from '../lib/days';
+import { fieldsIn } from '../sending/answers';
 import { type Changes, compare, linesIn, textOf } from '../sending/compare';
 import type { ProjectThreads } from '../sending/repository';
 import {
@@ -26,12 +28,13 @@ export interface CustomerPageProps {
   address: string | null;
   /** The document that shows its earlier words. */
   showsChangesOf?: string;
-  error?: { text: string; versionId: string };
+  error?: { text: string; versionId: string; name?: string };
   /** A line above the page, for the freelancer only. */
   banner?: Child;
 }
 
 const MAX_STEPS = 5;
+const answerForm = ({ id }: Thread) => `answers-${id}`;
 const short = (text: string) => (text.length > 60 ? `${text.slice(0, 57)}…` : text);
 
 interface Sent {
@@ -164,6 +167,13 @@ interface ActionProps extends CustomerPageProps {
   today: string;
 }
 
+/** True when the customer can do their one action now. The card below then shows its form. */
+const isOpenFor = ({ thread, newest }: Sent, today: string) =>
+  !thread.agreement &&
+  !newest.closed &&
+  !isExpired(newest, today) &&
+  !thread.comments.some((comment) => isBlocking(comment, newest.number));
+
 /** The one action of a document, or the reason why there is none now. */
 const ActionCard = ({ sent, today, words, seller, address, timeZone, error }: ActionProps) => {
   const { thread, newest, state } = sent;
@@ -220,19 +230,44 @@ const ActionCard = ({ sent, today, words, seller, address, timeZone, error }: Ac
       <p>{action.text(newest.number)}</p>
       {address && (
         <>
-          <form method="post" action={`${address}/agree`} class="stack">
+          <form
+            method="post"
+            action={`${address}/agree`}
+            class="stack"
+            id={answerForm(thread)}
+            {...(fieldsIn(newest.body.content).size > 0
+              ? { 'data-answers': `${address}/answers` }
+              : {})}
+          >
             <input type="hidden" name="version" value={newest.id} />
-            <div class="field">
-              <label>
-                <span>{words.fullName}</span>
-                <input class="input" name="name" autocomplete="name" maxlength={120} required />
-              </label>
-              {error?.versionId === newest.id && (
-                <p class="error" role="alert">
-                  {error.text}
-                </p>
-              )}
-            </div>
+            {needsName(newest.body.action) && (
+              <div class="field">
+                <label>
+                  <span>{words.fullName}</span>
+                  <input
+                    class="input"
+                    name="name"
+                    autocomplete="name"
+                    maxlength={120}
+                    value={error?.versionId === newest.id ? error.name : undefined}
+                    required
+                  />
+                </label>
+              </div>
+            )}
+            {error?.versionId === newest.id && (
+              <p class="error" role="alert">
+                {error.text}
+              </p>
+            )}
+            <p
+              class="soft"
+              role="status"
+              data-saving={words.saving}
+              data-saved={words.saved}
+              data-failed={words.notSaved}
+              hidden
+            />
             <button type="submit" class="button">
               {action.button}
             </button>
@@ -259,11 +294,12 @@ const ActionCard = ({ sent, today, words, seller, address, timeZone, error }: Ac
 };
 
 const SentDocument = (props: ActionProps & { isOnly: boolean }) => {
-  const { sent, words, seller, address, showsChangesOf, isOnly } = props;
+  const { sent, words, seller, address, showsChangesOf, isOnly, today } = props;
   const { thread, newest, changes, state } = sent;
   const { title, content, currency } = newest.body;
   const lines = linesIn(content);
   const showsOld = showsChangesOf === thread.id;
+  const canAct = isOpenFor(sent, today) && address !== null;
   const canComment = address && !thread.agreement && state !== 'closed';
   const orphans = thread.comments.filter(({ lineId }) => !lines.has(lineId));
   const changed = changes && changes.lines.size + changes.removed.length > 0;
@@ -291,6 +327,9 @@ const SentDocument = (props: ActionProps & { isOnly: boolean }) => {
           prefix={thread.id.slice(0, 8)}
           changes={changes}
           showsOld={showsOld}
+          seller={seller}
+          answers={thread.agreement?.answers ?? thread.answers}
+          form={canAct ? answerForm(thread) : null}
           below={(line) => (
             <>
               <Comments
@@ -339,7 +378,7 @@ export const CustomerPage = (props: CustomerPageProps) => {
   const [first] = sent;
   const title = sent.length === 1 && first ? first.newest.body.title : project.title;
   return (
-    <Document title={title}>
+    <Document title={title} head={address && <script type="module" src="/customer.js" />}>
       <a href="#main" class="skip-link">
         {words.skip}
       </a>

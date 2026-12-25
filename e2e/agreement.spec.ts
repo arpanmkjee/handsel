@@ -71,7 +71,7 @@ for (const isPhone of [false, true]) {
     await page.goto(path);
     await isReady(page);
     await page.getByRole('button', { name: '1 thing before you can send' }).click();
-    const side = page.getByRole('complementary', { name: 'Selected line' });
+    const side = page.getByRole('complementary', { name: 'Beside the page' });
     await expect(side).toContainText('Can we have more photos?');
     await side.getByLabel('Your reply').fill('Yes, twenty more.');
     await side.getByRole('button', { name: 'Yes, I will change the line' }).click();

@@ -41,7 +41,7 @@ test('the editor is usable for everyone', async ({ page }) => {
   await check(page);
   await editorOf(page).locator(':scope > p').last().click();
   await page.keyboard.type('/');
-  await expect(page.getByRole('option')).toHaveCount(3);
+  await expect(page.getByRole('option')).toHaveCount(6);
   await check(page);
   await page.keyboard.press('Escape');
   await titlesOf(page).first().click();

@@ -1,26 +1,102 @@
 import type { Editor } from '@tiptap/core';
+import type { Node as TextNode } from '@tiptap/pm/model';
 import { en } from '../../i18n/en';
-import type { ItemAttrs } from '../schema';
+import { isDate } from '../../lib/dates';
+import { isSafeLink, MAX_INSTRUCTION } from '../schema';
 import type { Comments } from './comments';
 import { button, byId, check, make } from './dom';
-import { findLine, findScope, selectedIds, selectedItem, setItem, valueWriter } from './lines';
+import { confirmLine } from './draft';
+import {
+  findLine,
+  findScope,
+  type LineAttrs,
+  selectedIds,
+  selectedItem,
+  setItem,
+  valueWriter,
+} from './lines';
 import { moveLine } from './move';
+import type { Proofs } from './proofs';
 
 const t = en.editor.side;
 
+interface ValueField {
+  /** The line that has this value. */
+  type: string;
+  name: keyof LineAttrs;
+  label: string;
+  rows?: number;
+  max?: number;
+  kind?: 'date' | 'link';
+}
+
+/** The values that are not on the page itself, for each kind of line. */
+const VALUES: ValueField[] = [
+  { type: 'scopeItem', name: 'effort', label: t.effort, max: 200 },
+  { type: 'scopeItem', name: 'assumptions', label: t.assumptions, rows: 3, max: 2000 },
+  { type: 'option', name: 'effort', label: en.editor.options.effort, max: 200 },
+  { type: 'option', name: 'account', label: en.editor.options.account, max: 200 },
+  { type: 'option', name: 'limits', label: en.editor.options.limits, rows: 3, max: 2000 },
+  { type: 'option', name: 'link', label: en.editor.options.link, max: 2000, kind: 'link' },
+  { type: 'option', name: 'checkedOn', label: en.editor.options.checkedOn, kind: 'date' },
+];
+
+interface Parts {
+  comments: Comments;
+  proofs: Proofs;
+  draft: HTMLElement;
+}
+
+/** The heading that has the cursor, on the page itself. */
+function selectedHeading(editor: Editor): TextNode | null {
+  const { $from } = editor.state.selection;
+  const node = $from.depth === 1 ? $from.parent : null;
+  return node?.type.name === 'heading' && node.attrs.level === 2 ? node : null;
+}
+
 /** The narrow area beside the page. It shows only what belongs to the selected line. */
-export function addSide(editor: Editor, comments: Comments) {
+export function addSide(editor: Editor, { comments, proofs, draft }: Parts) {
   const side = byId('side');
   let itemId = '';
 
-  const textField = (name: 'effort' | 'assumptions', rows: number, maxLength: number) => {
-    const input = make('textarea', { className: 'input', rows, maxLength });
+  const valueField = ({ type, name, label, rows = 1, max, kind }: ValueField) => {
+    const error = make('p', { className: 'error', role: 'alert' });
+    const input = kind
+      ? make('input', { type: kind === 'date' ? 'date' : 'url', className: 'input' })
+      : make('textarea', { className: 'input', rows });
+    if (max) input.maxLength = max;
     const writer = valueWriter(editor, name);
+    const isRight = (text: string) =>
+      !kind ||
+      !text ||
+      (kind === 'date' ? isDate(text) : /^https?:/i.test(text) && isSafeLink(text));
     input.addEventListener('focus', () => writer.start(itemId));
-    input.addEventListener('input', () => writer.write(input.value));
-    input.addEventListener('blur', () => writer.end());
-    const label = make('label', {}, make('span', { textContent: t[name] }), input);
-    return { input, field: make('div', { className: 'field' }, label) };
+    input.addEventListener('input', () => {
+      error.textContent = '';
+      const text = kind ? input.value.trim() : input.value;
+      if (isRight(text)) writer.write((kind === 'date' ? text || null : text) as never);
+    });
+    input.addEventListener('blur', () => {
+      if (kind === 'link' && !isRight(input.value.trim())) {
+        error.textContent = en.editor.options.wrongLink;
+      }
+      writer.end();
+    });
+    return {
+      type,
+      field: make(
+        'div',
+        { className: 'field' },
+        make('label', {}, make('span', { textContent: label }), input),
+        error,
+      ),
+      show(attrs: LineAttrs) {
+        const value = String(attrs[name] ?? '');
+        if (document.activeElement === input || input.value === value) return;
+        input.value = value;
+        error.textContent = '';
+      },
+    };
   };
 
   const heading = make('h2');
@@ -30,20 +106,20 @@ export function addSide(editor: Editor, comments: Comments) {
   const undated = check(t.undated, (isUndated) =>
     setItem(editor, itemId, { isUndated, dueOn: null }),
   );
-  const effort = textField('effort', 1, 200);
-  const assumptions = textField('assumptions', 3, 2000);
-  const move = (direction: -1 | 1) => () => {
-    moveLine(editor, direction);
-  };
+  const scopeChecks = make('div', {}, included.label, undated.label);
+  const values = VALUES.map(valueField);
   const whoSees = make('p', { className: 'soft' });
   const itemPart = make(
     'div',
     { className: 'stack' },
-    make('div', {}, included.label, undated.label),
-    effort.field,
-    assumptions.field,
+    scopeChecks,
+    ...values.map(({ field }) => field),
     whoSees,
   );
+
+  const move = (direction: -1 | 1) => () => {
+    moveLine(editor, direction);
+  };
   const actions = make(
     'div',
     { className: 'choices' },
@@ -61,21 +137,47 @@ export function addSide(editor: Editor, comments: Comments) {
         .run();
     }),
   );
-  const said = make('div', { className: 'stack' });
-  const panel = make('div', { className: 'stack' }, heading, said, itemPart, actions);
-  const open = make('div', { className: 'stack' });
-  const hint = make(
+
+  // What the AI writes below a heading. It belongs to the document, and no customer sees it.
+  let headingId = '';
+  const instruction = make('textarea', {
+    className: 'input',
+    rows: 5,
+    maxLength: MAX_INSTRUCTION,
+  });
+  const instructionWriter = valueWriter(editor, 'instruction');
+  instruction.addEventListener('focus', () => instructionWriter.start(headingId));
+  instruction.addEventListener('input', () => instructionWriter.write(instruction.value));
+  instruction.addEventListener('blur', () => instructionWriter.end());
+  const instructionPart = make(
     'div',
     { className: 'stack' },
-    open,
-    make('h2', { textContent: t.hint }),
-    make('p', { className: 'soft', textContent: t.hintText }),
+    make(
+      'div',
+      { className: 'field' },
+      make('label', {}, make('span', { textContent: en.editor.draft.instruction }), instruction),
+    ),
+    make('p', { className: 'soft', textContent: en.editor.draft.instructionText }),
   );
+
+  const checkPart = make('div', { className: 'stack' });
+  const sourcePart = make('div', { className: 'stack' });
+  const said = make('div', { className: 'stack' });
+  const panel = make(
+    'div',
+    { className: 'stack' },
+    heading,
+    checkPart,
+    sourcePart,
+    said,
+    itemPart,
+    instructionPart,
+    actions,
+  );
+  const open = make('div', { className: 'stack' });
+  const hint = make('div', { className: 'stack' }, open, draft);
   side.append(hint, panel);
 
-  const setValue = (input: HTMLTextAreaElement, value: string) => {
-    if (input.value !== value) input.value = value;
-  };
   /** Without a selected line, all comments that wait for a reply are here. */
   const showOpen = () => {
     const waiting = comments.open();
@@ -104,8 +206,7 @@ export function addSide(editor: Editor, comments: Comments) {
       return;
     }
     // The line is gone, so its comment is in the list of all open comments.
-    hasStarted = false;
-    show();
+    showStart();
     side.classList.add('is-open');
     side.querySelector<HTMLElement>('textarea')?.focus();
   };
@@ -119,28 +220,72 @@ export function addSide(editor: Editor, comments: Comments) {
     said.replaceChildren(...about.map((comment) => comments.show(comment)));
     return about.length > 0;
   };
+
+  const st = en.editor.source;
+  /** Shows what proves the line, and asks for a look at a line that the AI is not sure about. */
+  const showProof = (ids: string[], isEntry: boolean) => {
+    const unchecked = ids.find((id) => findLine(editor.state, id)?.node.attrs.needsCheck);
+    checkPart.replaceChildren(
+      ...(unchecked
+        ? [
+            make('p', {}, make('strong', { textContent: st.check })),
+            make('p', { textContent: st.checkText }),
+            button(st.right, 'button', () => {
+              confirmLine(editor, unchecked);
+              editor.commands.focus();
+            }),
+          ]
+        : []),
+    );
+    const words = proofs.of(ids);
+    const hasNone = words.length === 0 && isEntry && proofs.hasSources();
+    sourcePart.replaceChildren(
+      ...(words.length || hasNone ? [make('h3', { textContent: st.title })] : []),
+      ...words.map((quote) => make('blockquote', { textContent: quote })),
+      ...(hasNone ? [make('p', { className: 'soft', textContent: st.none })] : []),
+    );
+    return unchecked !== undefined || words.length > 0;
+  };
+
   let hasStarted = false;
+  const showStart = () => {
+    hasStarted = false;
+    show();
+  };
   const show = () => {
     const item = selectedItem(editor.state);
     const hasLine = hasStarted && editor.state.selection.$from.depth > 0;
     hint.hidden = hasLine;
     panel.hidden = !hasLine;
     itemPart.hidden = !item;
-    const hasComments = showSaid(hasLine ? selectedIds(editor.state) : []);
-    side.classList.toggle('is-open', hasLine && (item !== null || hasComments));
+    const ids = hasLine ? selectedIds(editor.state) : [];
+    const hasComments = showSaid(ids);
+    const type = item?.node.type.name ?? '';
+    const hasProof = showProof(ids, type === 'scopeItem');
+    const section = hasLine && !item ? selectedHeading(editor) : null;
+    instructionPart.hidden = !section;
+    side.classList.toggle('is-open', hasLine && (item !== null || hasComments || hasProof));
+    if (section) {
+      headingId = section.attrs.id;
+      if (document.activeElement !== instruction && instruction.value !== section.attrs.instruction)
+        instruction.value = section.attrs.instruction;
+    }
     if (!item) {
-      heading.textContent = t.line;
+      heading.textContent = section ? section.textContent || t.section : t.line;
       return;
     }
-    const attrs = item.node.attrs as ItemAttrs;
+    const attrs = item.node.attrs as LineAttrs;
     itemId = attrs.id;
-    heading.textContent = item.node.child(0).textContent || t.newItem;
+    heading.textContent = item.node.child(0).textContent || t.newLine[type] || t.newItem;
+    scopeChecks.hidden = type !== 'scopeItem';
     included.input.checked = attrs.isIncluded;
     undated.input.checked = attrs.isUndated;
-    const isOpen = findScope(editor.state)?.node.attrs.showsEffort;
-    whoSees.textContent = isOpen ? t.open : t.private;
-    setValue(effort.input, attrs.effort);
-    setValue(assumptions.input, attrs.assumptions);
+    whoSees.hidden = type !== 'scopeItem';
+    whoSees.textContent = findScope(editor.state)?.node.attrs.showsEffort ? t.open : t.private;
+    for (const value of values) {
+      value.field.hidden = value.type !== type;
+      if (value.type === type) value.show(attrs);
+    }
   };
   let shownId = '';
   /** On a phone, the side area covers the end of the screen. */
@@ -168,5 +313,12 @@ export function addSide(editor: Editor, comments: Comments) {
   });
   showOpen();
   show();
-  return { goTo };
+  /** Opens the place for a call, also while a line is selected. */
+  const showDraft = () => {
+    showStart();
+    side.classList.add('is-open');
+    draft.scrollIntoView({ block: 'nearest' });
+    draft.querySelector<HTMLElement>('textarea')?.focus();
+  };
+  return { goTo, showDraft, refresh: show };
 }

@@ -1,5 +1,7 @@
 import type { OpenDocument } from '../documents/document';
+import { hashToken } from '../lib/crypto';
 import { nowInSeconds } from '../lib/time';
+import type { Answers } from './answers';
 import { freeze } from './body';
 import type { Agreement, Comment, Result, SentBody, Thread, Version } from './state';
 
@@ -27,7 +29,9 @@ type VersionRow = Omit<Version, 'body' | 'closed'> & {
   closedAt: number | null;
 };
 type CommentRow = Omit<Comment, 'wantsChange'> & { documentId: string; wantsChange: number };
-type DocumentRow = Omit<Thread, 'versions' | 'comments' | 'agreement' | 'hasScope'> & {
+type AgreementRow = Omit<Agreement, 'answers'> & { documentId: string; answers: string };
+type AnswerRow = { documentId: string; lineId: string; value: string };
+type DocumentRow = Omit<Thread, 'versions' | 'comments' | 'agreement' | 'answers' | 'hasScope'> & {
   hasScope: number;
 };
 
@@ -44,7 +48,7 @@ export async function readThreads(
   projectId: string,
 ): Promise<ProjectThreads | null> {
   const inProject = '(SELECT id FROM documents WHERE project_id = ?1)';
-  const [projects, people, documents, versions, comments, agreements] = await db.batch(
+  const [projects, people, documents, versions, comments, agreements, answers] = await db.batch(
     [
       'SELECT id, customer, title, currency FROM projects WHERE id = ?1',
       `SELECT id, name, email, link_number AS linkNumber FROM people
@@ -66,8 +70,10 @@ export async function readThreads(
               replied_version AS repliedVersion
        FROM comments WHERE document_id IN ${inProject} ORDER BY created_at, rowid`,
       `SELECT document_id AS documentId, version_number AS versionNumber, name, email,
-              agreed_at AS agreedAt, hash
+              agreed_at AS agreedAt, hash, answers
        FROM agreements WHERE document_id IN ${inProject}`,
+      `SELECT document_id AS documentId, line_id AS lineId, value
+       FROM answers WHERE document_id IN ${inProject}`,
     ].map((sql) => db.prepare(sql).bind(projectId)),
   );
   const project = projects?.results[0] as Omit<ProjectThreads, 'people' | 'threads'> | undefined;
@@ -78,22 +84,28 @@ export async function readThreads(
   return {
     ...project,
     people: (people?.results ?? []) as Person[],
-    threads: ((documents?.results ?? []) as DocumentRow[]).map((document) => ({
-      ...document,
-      hasScope: document.hasScope === 1,
-      versions: of<VersionRow>(versions, document.id).map(
-        ({ body, reason, note, closedAt, ...version }) => ({
-          ...version,
-          body: JSON.parse(body) as SentBody,
-          closed: reason ? { reason, note: note ?? '', at: closedAt ?? 0 } : null,
-        }),
-      ),
-      comments: of<CommentRow>(comments, document.id).map((comment) => ({
-        ...comment,
-        wantsChange: comment.wantsChange === 1,
-      })),
-      agreement: of<Agreement & { documentId: string }>(agreements, document.id)[0] ?? null,
-    })),
+    threads: ((documents?.results ?? []) as DocumentRow[]).map((document) => {
+      const agreement = of<AgreementRow>(agreements, document.id)[0];
+      return {
+        ...document,
+        hasScope: document.hasScope === 1,
+        versions: of<VersionRow>(versions, document.id).map(
+          ({ body, reason, note, closedAt, ...version }) => ({
+            ...version,
+            body: JSON.parse(body) as SentBody,
+            closed: reason ? { reason, note: note ?? '', at: closedAt ?? 0 } : null,
+          }),
+        ),
+        comments: of<CommentRow>(comments, document.id).map((comment) => ({
+          ...comment,
+          wantsChange: comment.wantsChange === 1,
+        })),
+        agreement: agreement ? { ...agreement, answers: JSON.parse(agreement.answers) } : null,
+        answers: Object.fromEntries(
+          of<AnswerRow>(answers, document.id).map(({ lineId, value }) => [lineId, value]),
+        ),
+      };
+    }),
   };
 }
 
@@ -232,6 +244,41 @@ export const reopenVersion = (db: D1Database, versionId: string) =>
     .bind(versionId)
     .run();
 
+/** False when the version is not the newest one any more, or when it is agreed or closed. */
+export async function saveAnswers(
+  db: D1Database,
+  versionId: string,
+  person: Person,
+  answers: Answers,
+): Promise<boolean> {
+  const open = await db
+    .prepare(
+      `SELECT id FROM versions WHERE id = ? AND ${NEWEST} AND ${NOT_AGREED}
+         AND NOT EXISTS (SELECT 1 FROM closures WHERE version_id = versions.id)`,
+    )
+    .bind(versionId)
+    .first();
+  if (!open) return false;
+  await db
+    .prepare(
+      `INSERT INTO answers (document_id, line_id, value, person_name, updated_at)
+       SELECT document_id, key, value, ?1, ?2 FROM versions, json_each(?3)
+       WHERE versions.id = ?4 AND ${NOT_AGREED}
+       ON CONFLICT (document_id, line_id) DO UPDATE
+       SET value = excluded.value, person_name = excluded.person_name,
+           updated_at = excluded.updated_at
+       WHERE value <> excluded.value`,
+    )
+    .bind(person.name, nowInSeconds(), JSON.stringify(answers), versionId)
+    .run();
+  return true;
+}
+
+/** All answers of a document as one text, always in the same order. */
+const ANSWERS_OF_VERSION = `(SELECT json_group_object(line_id, value) FROM
+  (SELECT line_id, value FROM answers
+   WHERE document_id = versions.document_id AND value <> '' ORDER BY line_id))`;
+
 /**
  * Makes the permanent record. All rules are in this one statement, so nothing
  * can change between the check and the record.
@@ -244,23 +291,40 @@ export async function agree(
   today: string,
   proof: 'link' | 'code' = 'link',
 ): Promise<boolean> {
+  const answers =
+    (await db
+      .prepare(`SELECT ${ANSWERS_OF_VERSION} AS text FROM versions WHERE id = ?`)
+      .bind(versionId)
+      .first<string>('text')) ?? '{}';
   const agreed = await db
     .prepare(
       `INSERT INTO agreements (id, document_id, version_number, action, name, email, company,
-                               proof, body, hash, agreed_at)
+                               proof, body, hash, agreed_at, answers, answers_hash)
        SELECT ?1, document_id, number, json_extract(body, '$.action'), ?2, people.email,
-              json_extract(body, '$.customer'), ?3, body, hash, ?4
+              json_extract(body, '$.customer'), ?3, body, hash, ?4, ?8, ?9
        FROM versions
        JOIN documents ON documents.id = versions.document_id
        JOIN people ON people.id = ?5 AND people.project_id = documents.project_id
        WHERE versions.id = ?6 AND ${NEWEST}
          AND (expires_on IS NULL OR expires_on >= ?7)
+         -- An answer that came in this moment would not be in the hash.
+         AND ${ANSWERS_OF_VERSION} = ?8
          AND NOT EXISTS (SELECT 1 FROM closures WHERE version_id = versions.id)
          AND NOT EXISTS (SELECT 1 FROM comments
                          WHERE comments.document_id = versions.document_id AND ${BLOCKING})
        ON CONFLICT (document_id) DO NOTHING RETURNING id`,
     )
-    .bind(crypto.randomUUID(), name, proof, nowInSeconds(), person.id, versionId, today)
+    .bind(
+      crypto.randomUUID(),
+      name,
+      proof,
+      nowInSeconds(),
+      person.id,
+      versionId,
+      today,
+      answers,
+      await hashToken(answers),
+    )
     .first();
   return agreed !== null;
 }

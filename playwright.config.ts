@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { FREELANCER_STATE, ORIGIN, PORT } from './e2e/settings';
+import { AI_PORT, FREELANCER_STATE, ORIGIN, PORT } from './e2e/settings';
 
 export default defineConfig({
   testDir: 'e2e',
@@ -13,12 +13,19 @@ export default defineConfig({
     // Lets a computer with its own copy of Chromium use that one.
     launchOptions: { executablePath: process.env.CHROMIUM_PATH },
   },
-  webServer: {
-    command: 'sh e2e/server.sh',
-    env: { PORT: String(PORT) },
-    url: `${ORIGIN}/sign-in`,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: 'sh e2e/server.sh',
+      env: { PORT: String(PORT), AI_PORT: String(AI_PORT) },
+      url: `${ORIGIN}/sign-in`,
+      timeout: 60_000,
+    },
+    {
+      command: 'node e2e/ai-server.mjs',
+      env: { PORT: String(AI_PORT) },
+      url: `http://localhost:${AI_PORT}`,
+    },
+  ],
   projects: [
     { name: 'setup', testMatch: 'freelancer.setup.ts' },
     ...[

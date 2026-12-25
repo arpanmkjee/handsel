@@ -15,13 +15,15 @@
     "setup": "wrangler d1 migrations apply DB --local",
     "format": "biome check --write .",
     "lint": "biome check .",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p src/editor/browser && tsc --noEmit -p e2e",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/editor/browser && tsc --noEmit -p e2e && tsc --noEmit -p ai-tests",
+    "test:ai": "vitest run --config ai-tests/vitest.config.ts",
     "test": "vitest run",
     "pretest:browser": "npm run build:editor",
     "test:browser": "playwright test",
     "check": "npm run lint && npm run typecheck && npm test"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@tiptap/core": "^3.35.3",
     "@tiptap/extension-document": "^3.35.3",
     "@tiptap/extension-link": "^3.35.3",

@@ -1,5 +1,6 @@
 import type { Action } from '../documents/actions';
 import type { DocJson } from '../editor/schema';
+import type { Answers } from './answers';
 
 /** Everything that the customer reads and agrees to. */
 export interface SentBody {
@@ -47,6 +48,8 @@ export interface Agreement {
   email: string;
   agreedAt: number;
   hash: string;
+  /** The answers at that moment. */
+  answers: Answers;
 }
 
 /** One document with everything that happened to it. */
@@ -62,6 +65,7 @@ export interface Thread {
   versions: Version[];
   comments: Comment[];
   agreement: Agreement | null;
+  answers: Answers;
 }
 
 /** A requested change blocks the agreement until it has a reply, and a promise until it is sent. */

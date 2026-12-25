@@ -3,23 +3,24 @@ import type { EditorData } from '../../documents/document';
 import { plainText } from '../../documents/text';
 import { en } from '../../i18n/en';
 import { createSaver, type SaveBody, type SaveResult, type SaveState } from '../save';
-import { type DocJson, extensions } from '../schema';
+import type { DocJson } from '../schema';
 import { showChoice } from './choice';
 import { createComments } from './comments';
 import { copiesOf } from './copies';
 import { byId, make } from './dom';
+import { draftPanel } from './draft';
 import { addFormatBar, linkKey } from './format';
-import { ItemView } from './item-view';
-import { ItemKeys } from './keys';
+import { focusNow, ItemKeys } from './keys';
 import { findScope } from './lines';
 import { addMissing } from './missing';
 import { moneyIn } from './money';
 import { MoveKeys } from './move';
 import { Paste } from './paste';
 import { hintsWith } from './placeholders';
-import { ScopeView } from './scope-view';
+import { createProofs } from './proofs';
 import { addSide } from './side';
 import { insertsWith, slashWith } from './slash';
+import { extensionsWith } from './views';
 
 const t = en.editor;
 const start: EditorData = JSON.parse(byId('document').textContent ?? '');
@@ -50,50 +51,17 @@ async function send(body: SaveBody): Promise<SaveResult> {
   return response.status === 422 || response.status === 404 ? 'refused' : 'offline';
 }
 
-const views: Record<string, object> = {
-  scopeItem: {
-    addNodeView:
-      () =>
-      ({
-        node,
-        editor,
-        getPos,
-      }: {
-        node: never;
-        editor: Editor;
-        getPos: () => number | undefined;
-      }) =>
-        new ItemView(node, editor, getPos, money),
-  },
-  scope: {
-    addNodeView:
-      () =>
-      ({
-        node,
-        editor,
-        getPos,
-      }: {
-        node: never;
-        editor: Editor;
-        getPos: () => number | undefined;
-      }) =>
-        new ScopeView(node, editor, getPos, money),
-  },
-};
-
 const comments = createComments(start.comments, start.sentNumber);
+const proofs = createProofs(start);
 
 const editor = new Editor({
   element: byId('text'),
   injectCSS: false,
   extensions: [
-    ...extensions.map((extension) => {
-      const view = views[extension.name];
-      return view ? extension.extend(view) : extension;
-    }),
+    ...extensionsWith(money),
     ItemKeys,
     MoveKeys,
-    hintsWith(comments),
+    hintsWith(comments, proofs),
     Paste,
     slashWith(insertsWith(() => projectScope)),
   ],
@@ -156,6 +124,7 @@ byId('insert').addEventListener('click', () => {
   const chain = editor.chain();
   if (!isEmptyLine) chain.insertContentAt(doc.content.size, { type: 'paragraph' });
   chain.focus('end').insertContent('/').scrollIntoView().run();
+  focusNow(editor);
 });
 
 window.addEventListener('online', () => void saver.flush());
@@ -172,10 +141,21 @@ byId('view').addEventListener('click', (event) => {
 });
 
 // The marks of the lines follow the comments.
-comments.onChange(() => editor.view.dispatch(editor.state.tr));
-const side = addSide(editor, comments);
+const refresh = () => editor.view.dispatch(editor.state.tr);
+comments.onChange(refresh);
+const draft = draftPanel(editor, {
+  data: start,
+  proofs,
+  save: () => saver.flush(),
+  refresh() {
+    refresh();
+    side.refresh();
+  },
+});
+const side = addSide(editor, { comments, proofs, draft });
+byId('draft').addEventListener('click', side.showDraft);
 addMissing(editor, start, comments, side, leaveTo);
-addFormatBar(editor);
+addFormatBar(editor, start);
 
 /** Uses text that an earlier page could not save, or lets the person choose. */
 function recover() {

@@ -1,5 +1,5 @@
 import { EMPTY_SCOPE } from '../documents/scope';
-import { newProposal } from '../documents/templates';
+import { contentOf, TEMPLATES, type Template } from '../documents/templates';
 import { nowInSeconds } from '../lib/time';
 import { type State, stateFrom } from '../sending/state';
 
@@ -40,7 +40,13 @@ export async function createProject(
         `INSERT INTO documents (id, project_id, template, title, draft, updated_at)
          VALUES (?, ?, 'proposal', ?, ?, ?)`,
       )
-      .bind(documentId, projectId, title, JSON.stringify(newProposal()), now),
+      .bind(
+        documentId,
+        projectId,
+        title,
+        JSON.stringify(contentOf(TEMPLATES.proposal as Template)),
+        now,
+      ),
   ]);
   return { projectId, documentId };
 }

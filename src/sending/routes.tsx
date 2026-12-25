@@ -194,8 +194,10 @@ sendingRoutes.get(`${DOCUMENT}/preview`, async (c) => {
 sendingRoutes.get(`${DOCUMENT}/word`, async (c) => {
   const preview = await readPreview(c, c.req.param('id'));
   if (!preview) return c.notFound();
-  const { body } = preview.version;
-  const file = await toDocx(body, customerWords('en'));
+  const { version, thread } = preview;
+  const { body } = version;
+  const answers = thread.agreement?.answers ?? thread.answers;
+  const file = await toDocx(body, customerWords('en'), answers);
   const name = encodeURIComponent(`${body.title}.docx`).replaceAll("'", '%27');
   return c.body(file, 200, {
     'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',

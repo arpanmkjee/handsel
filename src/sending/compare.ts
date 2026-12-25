@@ -1,7 +1,7 @@
-import type { DocJson } from '../editor/schema';
+import { type DocJson, ENTRIES } from '../editor/schema';
 
 /** The parts that the customer can comment on. Text inside an item belongs to the item. */
-const LINES = ['heading', 'paragraph', 'listItem', 'scopeItem', 'video'];
+const LINES = ['heading', 'paragraph', 'listItem', ...ENTRIES, 'video'];
 
 export interface Changes {
   /** Lines that are new, and lines that changed with their old content. */

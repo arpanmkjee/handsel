@@ -14,11 +14,13 @@ import {
   WidthType,
 } from 'docx';
 import { itemFacts } from '../customer/document';
+import { choicesIn } from '../documents/missing';
 import { totalOf } from '../documents/scope';
-import type { DocJson, ItemAttrs } from '../editor/schema';
+import type { DocJson, ItemAttrs, OptionAttrs, QuestionAttrs, TaskAttrs } from '../editor/schema';
 import type { CustomerWords } from '../i18n/customer';
 import { formatDate } from '../lib/days';
 import { formatPrice } from '../lib/money';
+import type { Answers } from '../sending/answers';
 import type { SentBody } from '../sending/state';
 
 const GREEN = '12382F';
@@ -52,6 +54,7 @@ const cell = (content: Paragraph[], width: number) =>
 export async function toDocx(
   { title, seller, customer, currency, expiresOn, content }: SentBody,
   words: CustomerWords,
+  answers: Answers = {},
 ): Promise<ArrayBuffer> {
   const right = (text: string, bold = false) =>
     new Paragraph({ alignment: AlignmentType.END, children: [new TextRun({ text, bold })] });
@@ -99,6 +102,48 @@ export async function toDocx(
       ],
     });
 
+  const note = (text: string) =>
+    new Paragraph({ children: [new TextRun({ text, italics: true })] });
+  const entry = (line: DocJson) => [
+    new Paragraph({ heading: HeadingLevel.HEADING_3, children: runs(children(line)[0]) }),
+    ...children(children(line)[1])
+      .filter((inner) => inner.content?.length)
+      .map((inner) => new Paragraph({ children: runs(inner) })),
+  ];
+  const question = (line: DocJson) => {
+    const { id, choices } = line.attrs as QuestionAttrs;
+    const answer = answers[id]?.split('\n').map((text) => new Paragraph(text));
+    const open = choicesIn(choices).map((choice) => new Paragraph(`☐ ${choice}`));
+    return [...entry(line), ...(answer ?? open), new Paragraph('')];
+  };
+  const option = (line: DocJson, isChosen: boolean) => {
+    const { price, checkedOn, link, effort, account, limits } = line.attrs as OptionAttrs;
+    const cost = price === null ? words.noPrice : formatPrice(price, currency, words.locale);
+    const facts = [
+      price === null ? cost : `${cost} ${words.eachMonth}`,
+      checkedOn && words.checkedOn(formatDate(checkedOn, words.locale)),
+      link,
+      effort && `${words.setUp}: ${effort}`,
+      account && `${words.account}: ${account}`,
+      limits && `${words.limits}: ${limits}`,
+    ].filter(Boolean) as string[];
+    return [
+      ...entry(line),
+      ...facts.map((fact) => new Paragraph(fact)),
+      ...(isChosen ? [note(words.chosen)] : []),
+      new Paragraph(''),
+    ];
+  };
+  const task = (line: DocJson) => {
+    const { id, owner, dueOn } = line.attrs as TaskAttrs;
+    const facts = [
+      owner === 'customer' ? customer : seller,
+      dueOn && words.readyBy(formatDate(dueOn, words.locale)),
+      answers[id] === 'yes' && words.done,
+    ];
+    return [...entry(line), new Paragraph(facts.filter(Boolean).join(' · ')), new Paragraph('')];
+  };
+
   const blocks = (part: DocJson, list?: { reference: string; instance: number }, level = 0) => {
     const found: (Paragraph | Table)[] = [];
     const numbering = list && { ...list, level: Math.min(level, 3) };
@@ -122,6 +167,13 @@ export async function toDocx(
         }
       } else if (child.type === 'scope') {
         found.push(items(child), new Paragraph(''));
+      } else if (child.type === 'questions') {
+        found.push(...children(child).flatMap(question));
+      } else if (child.type === 'options') {
+        const chosen = answers[child.attrs?.id];
+        found.push(...children(child).flatMap((line) => option(line, line.attrs?.id === chosen)));
+      } else if (child.type === 'checklist') {
+        found.push(...children(child).flatMap(task));
       } else if (child.type === 'video') {
         const link = String(child.attrs?.url);
         found.push(

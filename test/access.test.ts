@@ -16,6 +16,7 @@ it('has only these pages without a sign-in', () => {
     'GET /p/:token',
     'GET /sign-in',
     'POST /p/:token/agree',
+    'POST /p/:token/answers',
     'POST /p/:token/comments',
     'POST /p/:token/decline',
     'POST /p/:token/reopen',

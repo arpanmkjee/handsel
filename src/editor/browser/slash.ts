@@ -1,4 +1,5 @@
 import { type Editor, Extension } from '@tiptap/core';
+import type { Node } from '@tiptap/pm/model';
 import { Suggestion, type SuggestionProps } from '@tiptap/suggestion';
 import { en } from '../../i18n/en';
 import { videoIn } from '../../lib/video';
@@ -31,6 +32,24 @@ async function addVideo(editor: Editor) {
   const chain = editor.chain().focus();
   if (url) chain.insertContent({ type: 'video', attrs: { url } });
   chain.run();
+}
+
+const PART_WORDS = {
+  questions: ['answers', 'form'],
+  options: ['hosting', 'choice'],
+  checklist: ['tasks', 'start'],
+};
+
+/** A new part has one empty line, and the cursor is in it. */
+function insertPart(editor: Editor, part: keyof typeof PART_WORDS) {
+  const known = new Set<Node>();
+  editor.state.doc.forEach((node) => {
+    known.add(node);
+  });
+  editor.chain().focus().insertContent({ type: part }).run();
+  editor.state.doc.forEach((node, position) => {
+    if (node.type.name === part && !known.has(node)) insertItem(editor, position + 1);
+  });
 }
 
 /** Everything that "/" can add. "projectScope" gives the items that the project has. */
@@ -66,6 +85,13 @@ export const insertsWith = (projectScope: () => DocJson): Insert[] => [
     isPossible: (editor) => findScope(editor.state) === null,
     run: (editor) => editor.chain().focus().insertContent(projectScope()).run(),
   },
+  ...(['questions', 'options', 'checklist'] as const).map((part) => ({
+    id: part,
+    label: t.insert[part],
+    words: PART_WORDS[part],
+    isPossible: isOutsideScope,
+    run: (editor: Editor) => insertPart(editor, part),
+  })),
   {
     id: 'video',
     label: t.insert.video,

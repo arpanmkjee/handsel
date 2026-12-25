@@ -5,6 +5,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { Identity } from './identity';
 import { isSafeLink } from './links';
 import { PARTS } from './nodes';
+import { Notes } from './notes';
 
 const SafeLink = Link.extend({
   addAttributes: () => ({
@@ -42,4 +43,5 @@ export const extensions: Extensions = [
   SafeLink,
   ...PARTS,
   Identity,
+  Notes,
 ];

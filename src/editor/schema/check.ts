@@ -2,7 +2,7 @@ import { getSchema, type JSONContent } from '@tiptap/core';
 import type { Node, Schema } from '@tiptap/pm/model';
 import { extensions } from './extensions';
 import { isLineId, LINES } from './identity';
-import type { ItemAttrs } from './nodes';
+import { ENTRIES, type ItemAttrs } from './nodes';
 
 export type DocJson = JSONContent & { type: string };
 
@@ -23,8 +23,8 @@ function followsRules(doc: Node): boolean {
     }
     if (node.type.name === 'scope') scopes++;
     if (node.type.name === 'video' && !node.attrs.url) isRight = false;
+    if (ENTRIES.includes(node.type.name)) items++;
     if (node.type.name === 'scopeItem') {
-      items++;
       const { price, isIncluded, dueOn, isUndated } = node.attrs as ItemAttrs;
       if ((isIncluded && price !== null) || (isUndated && dueOn !== null)) isRight = false;
     }
